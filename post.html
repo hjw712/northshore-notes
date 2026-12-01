@@ -57,8 +57,8 @@
         };
         const meta = [];
         meta.push('<span class="meta-item">' + window.ICONS.calendar + window.escapeHtml(window.formatDateShort(post.createdAt)) + '</span>');
-        if (post.category) meta.push('<span class="meta-item">' + window.ICONS.folder + window.escapeHtml(post.category) + '</span>');
-        if (flags.showReadTime) meta.push('<span class="meta-item">' + window.ICONS.clock + post.readTime + ' 分钟阅读</span>');
+        if (post.category) meta.push('<a class="meta-item" href="/tags.html#' + encodeURIComponent(post.category) + '">' + window.ICONS.folder + window.escapeHtml(post.category) + '</a>');
+        if (flags.showReadTime) meta.push('<span class="meta-item meta-read">' + window.ICONS.clock + window.escapeHtml(window.readTimeLabel(post)) + '</span>');
         if (flags.showViewCount) meta.push('<span class="meta-item">' + window.ICONS.eye + '<span id="view-count">' + post.views + '</span> 次浏览</span>');
 
         const backText = (settings && settings.post_back_text) || '← 返回首页';
@@ -68,7 +68,7 @@
 
         box.innerHTML =
           '<header class="article-header">' +
-            '<div class="post-meta">' + meta.join('<span class="dot"></span>') + '</div>' +
+            '<div class="post-meta">' + meta.join('<span class="meta-sep">·</span>') + '</div>' +
             '<h1>' + window.escapeHtml(post.title) + '</h1>' +
             (post.excerpt ? '<p class="article-lead">' + window.escapeHtml(post.excerpt) + '</p>' : '') +
           '</header>' +
@@ -76,9 +76,7 @@
           '<div class="article-body">' + window.renderMarkdown(post.content) + '</div>' +
           '<footer class="article-footer">' +
             '<a class="back-link" href="/">' + window.ICONS.arrowLeft + window.escapeHtml(backText) + '</a>' +
-            '<div class="post-tags">' + (post.tags || []).map(function (t) {
-              return '<a class="tag" href="/tags.html#' + encodeURIComponent(t) + '">#' + window.escapeHtml(t) + '</a>';
-            }).join('') + '</div>' +
+            '<div class="post-tags">' + window.renderTags(post.tags) + '</div>' +
           '</footer>';
 
         window.initReadingProgress();
