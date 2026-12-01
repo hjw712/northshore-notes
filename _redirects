@@ -1,0 +1,10 @@
+# Cloudflare Pages 路由规则
+# 旧静态文章路径 → 规范地址（避免重复内容）
+/posts/cloudflare-pages  /post.html?slug=cloudflare-pages  301
+/posts/slow-thinking      /post.html?slug=slow-thinking      301
+/posts/serverless-cost    /post.html?slug=serverless-cost    301
+
+# 旧的无扩展名形式
+/posts/cloudflare-pages.html  /post.html?slug=cloudflare-pages  301
+/posts/slow-thinking.html      /post.html?slug=slow-thinking      301
+/posts/serverless-cost.html    /post.html?slug=serverless-cost    301
