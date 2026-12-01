@@ -1,15 +1,16 @@
 # 北岸随笔
 
-基于 Cloudflare Pages + D1 数据库的动态博客，含 Admin 后台、在线文章编辑与浏览量统计。
+基于 Cloudflare Pages + D1 数据库的动态博客，含 Admin 后台、在线文章编辑、浏览量统计，
+以及全站页面内容的可视化配置。
 
 **线上地址**：https://northshore-notes.pages.dev
 **管理后台**：https://northshore-notes.pages.dev/admin
 
 ## 架构
 
-- **前端**：静态 HTML + 原生 JS，运行时从 `/api` 读取文章数据。
+- **前端**：静态 HTML + 原生 JS，运行时从 `/api` 读取文章与站点设置。
 - **后端**：Cloudflare Pages Functions（`functions/api/[[path]].ts`），运行在边缘。
-- **存储**：Cloudflare D1（SQLite），存放文章与浏览量。
+- **存储**：Cloudflare D1（SQLite），存放文章、浏览量与站点设置。
 - **鉴权**：单一管理员密码，登录后签发 HMAC 签名的 HttpOnly Cookie（有效期 7 天）。
 
 ## 目录结构
@@ -19,13 +20,13 @@ index.html                  首页（动态文章列表）
 post.html                   文章页（?slug=xxx，动态正文 + 浏览量）
 archive.html                归档页
 tags.html                   标签页
-about.html                  关于页（静态）
-admin.html                  管理后台（登录 + 文章管理）
+about.html                  关于页（正文由后台配置，Markdown）
+admin.html                  管理后台（文章管理 + 站点设置）
 functions/api/[[path]].ts   API 路由
 schema.sql                  D1 建表与示例数据（仅初始化用）
 wrangler.toml               Pages 配置与 D1 绑定
 assets/css/                 样式（style.css / admin.css）
-assets/js/                  api.js / md.js / site.js / admin.js
+assets/js/                  api.js / md.js / site.js / settings.js / admin.js
 ```
 
 ## API 接口
@@ -34,6 +35,7 @@ assets/js/                  api.js / md.js / site.js / admin.js
 |------|------|------|------|
 | GET | `/api/posts` | 已发布文章列表 | 否 |
 | GET | `/api/posts/:slug` | 文章详情（浏览量 +1） | 否 |
+| GET | `/api/settings` | 全站站点设置 | 否 |
 | POST | `/api/auth/login` | 登录 | 否 |
 | POST | `/api/auth/logout` | 退出 | 否 |
 | GET | `/api/admin/check` | 会话检查 | 是 |
@@ -41,6 +43,8 @@ assets/js/                  api.js / md.js / site.js / admin.js
 | POST | `/api/admin/posts` | 新建文章 | 是 |
 | PUT | `/api/admin/posts/:id` | 更新文章 | 是 |
 | DELETE | `/api/admin/posts/:id` | 删除文章 | 是 |
+| GET | `/api/admin/settings` | 读取站点设置 | 是 |
+| PUT | `/api/admin/settings` | 保存站点设置 | 是 |
 
 ## 当前部署配置
 
@@ -69,6 +73,18 @@ assets/js/                  api.js / md.js / site.js / admin.js
 3. 正文支持 Markdown：`##` 标题、`**加粗**`、`` `代码` ``、`-` 列表、`>` 引用。
 4. 选择「发布」或保存为草稿，点击保存。
 5. 文章页地址为 `https://northshore-notes.pages.dev/post.html?slug=<你的slug>`。
+
+### 修改页面内容
+
+站点所有页面的文案都可在后台修改，无需改代码：
+
+1. 打开后台，点击「站点设置」。
+2. 按分组编辑：全站品牌、导航菜单、首页首屏、首页侧栏、归档页、标签页、关于页、文章页。
+3. 关于页正文支持 Markdown；字段留空表示使用系统默认值。
+4. 点击「保存设置」，刷新前台页面即可看到效果。
+
+可配置项共 24 个，存储在 D1 的 `settings` 表（键值结构），仅保存被覆盖过的条目，
+其余在服务端由默认值补齐。
 
 ### 浏览量
 
