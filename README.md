@@ -1,32 +1,38 @@
 # 北岸随笔
 
-基于 Cloudflare Pages + D1 数据库的动态博客，含 Admin 后台、在线文章编辑、浏览量统计，
-以及全站页面内容的可视化配置。
+基于 Cloudflare Pages + D1 + R2 的动态博客，含 Admin 后台、在线文章编辑、浏览量统计、
+图片上传媒体库，以及全站页面内容与外观的可视化配置。
 
 **线上地址**：https://northshore-notes.pages.dev
 **管理后台**：https://northshore-notes.pages.dev/admin
 
 ## 架构
 
-- **前端**：静态 HTML + 原生 JS，运行时从 `/api` 读取文章与站点设置。
-- **后端**：Cloudflare Pages Functions（`functions/api/[[path]].ts`），运行在边缘。
-- **存储**：Cloudflare D1（SQLite），存放文章、浏览量与站点设置。
-- **鉴权**：单一管理员密码，登录后签发 HMAC 签名的 HttpOnly Cookie（有效期 7 天）。
+- **前端**：静态 HTML + 原生 JS（无框架、无构建），运行时从 `/api` 读取文章与站点设置。
+- **后端**：Cloudflare Pages Functions（`functions/api/[[path]].ts`），单文件 catch-all 路由，运行在边缘。
+- **存储**：Cloudflare D1（SQLite）存文章 / 设置 / 媒体元数据；Cloudflare R2 存图片二进制。
+- **鉴权**：单一管理员密码，登录后签发 HMAC-SHA256 签名的 HttpOnly Cookie（有效期 7 天）。
+- **部署**：GitHub `main` 分支 → Cloudflare Pages Git 集成自动构建部署。
 
 ## 目录结构
 
 ```
-index.html                  首页（动态文章列表）
-post.html                   文章页（?slug=xxx，动态正文 + 浏览量）
-archive.html                归档页
-tags.html                   标签页
+index.html                  首页（首屏 + 文章流 + 侧栏）
+post.html                   文章页（?slug=xxx，封面 + 正文 + 阅读进度）
+archive.html                归档页（按年分组）
+tags.html                   标签页（按标签分组）
 about.html                  关于页（正文由后台配置，Markdown）
-admin.html                  管理后台（文章管理 + 站点设置）
-functions/api/[[path]].ts   API 路由
-schema.sql                  D1 建表与示例数据（仅初始化用）
-wrangler.toml               Pages 配置与 D1 绑定
-assets/css/                 样式（style.css / admin.css）
-assets/js/                  api.js / md.js / site.js / settings.js / admin.js
+admin.html                  管理后台（文章 / 媒体库 / 站点设置）
+functions/api/[[path]].ts   API 路由（唯一后端入口）
+schema.sql                  D1 建表语句（含 cover_image / word_count / media）
+wrangler.toml               Pages 配置、D1 绑定、R2 绑定
+assets/css/style.css        前台样式（GitHub Primer 配色 + 12 色标签胶囊）
+assets/css/admin.css        后台样式（媒体库网格 / 图片选择器）
+assets/js/api.js            fetch 封装（含 multipart 上传）
+assets/js/md.js             轻量 Markdown 渲染器（标题锚点 / 图片 / 分隔线）
+assets/js/site.js           文章列表渲染、标签调色板、主题切换、阅读进度
+assets/js/settings.js       设置加载与外观应用（CSS 变量 / Logo / favicon / 首屏图）
+assets/js/admin.js          后台逻辑（登录 / 编辑器 / 媒体库 / 设置面板）
 ```
 
 ## API 接口
@@ -35,7 +41,8 @@ assets/js/                  api.js / md.js / site.js / settings.js / admin.js
 |------|------|------|------|
 | GET | `/api/posts` | 已发布文章列表 | 否 |
 | GET | `/api/posts/:slug` | 文章详情（浏览量 +1） | 否 |
-| GET | `/api/settings` | 全站站点设置 | 否 |
+| GET | `/api/settings` | 全站站点设置 + 分组元数据 | 否 |
+| GET | `/api/img/:key` | 从 R2 读取图片 | 否 |
 | POST | `/api/auth/login` | 登录 | 否 |
 | POST | `/api/auth/logout` | 退出 | 否 |
 | GET | `/api/admin/check` | 会话检查 | 是 |
@@ -43,8 +50,11 @@ assets/js/                  api.js / md.js / site.js / settings.js / admin.js
 | POST | `/api/admin/posts` | 新建文章 | 是 |
 | PUT | `/api/admin/posts/:id` | 更新文章 | 是 |
 | DELETE | `/api/admin/posts/:id` | 删除文章 | 是 |
-| GET | `/api/admin/settings` | 读取站点设置 | 是 |
-| PUT | `/api/admin/settings` | 保存站点设置 | 是 |
+| GET | `/api/admin/settings` | 读取设置（含 overrides / defaults） | 是 |
+| PUT | `/api/admin/settings` | 保存设置（仅写入变更项） | 是 |
+| GET | `/api/admin/media` | 媒体库列表 | 是 |
+| POST | `/api/admin/upload` | 上传图片到 R2 | 是 |
+| DELETE | `/api/admin/media/:id` | 删除图片（R2 对象 + D1 记录） | 是 |
 
 ## 当前部署配置
 
@@ -56,6 +66,8 @@ assets/js/                  api.js / md.js / site.js / settings.js / admin.js
 | D1 数据库 | `northshore-db` |
 | D1 Database ID | `7fa44ee3-9b98-4d0f-ae65-724c03776e7f` |
 | D1 绑定名 | `DB` |
+| R2 存储桶 | `rinblog` |
+| R2 绑定名 | `IMAGES` |
 | 构建命令 | 留空 |
 | 输出目录 | `/`（仓库根目录） |
 | Framework preset | None |
@@ -64,27 +76,113 @@ assets/js/                  api.js / md.js / site.js / settings.js / admin.js
 > Settings → Environment variables 中（Production 与 Preview 均已设置），
 > 未写入仓库。需要修改密码时在该处更新并重新部署。
 
+## 本地开发
+
+### 依赖
+
+- Node.js 18+（仅用于 `wrangler` CLI）
+- Cloudflare 账号（Pages / D1 / R2）
+
+```bash
+npm install -g wrangler        # 或 npx wrangler@latest，无需全局安装
+wrangler login                 # 登录 Cloudflare 账号
+```
+
+### 初始化数据库
+
+```bash
+# 建表（posts / settings / media）
+wrangler d1 execute northshore-db --file=schema.sql --remote
+
+# 已部署实例如需补列，用以下语句（幂等性由实际列是否存在决定）
+wrangler d1 execute northshore-db --remote \
+  --command="ALTER TABLE posts ADD COLUMN cover_image TEXT NOT NULL DEFAULT ''"
+wrangler d1 execute northshore-db --remote \
+  --command="ALTER TABLE posts ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0"
+```
+
+> `wrangler.toml` 中的 `[[d1_databases]]` 与 `[[r2_buckets]]` 会被 Cloudflare Pages
+> 构建时读取并自动注入绑定，**无需**在控制台手动添加。
+
+### 本地运行
+
+```bash
+# 完整运行（Pages Functions + D1 + R2 本地模拟）
+wrangler pages dev . --port 8788 --d1 DB=northshore-db --r2 IMAGES
+
+# 需要绑定真实远端数据时加 --remote
+wrangler pages dev . --port 8788 --remote
+```
+
+本地预览地址：`http://localhost:8788`、后台 `http://localhost:8788/admin`。
+
+纯静态页面（无 API 数据）可用任意静态服务器：
+
+```bash
+python -m http.server 8000
+```
+
+### 环境变量
+
+本地开发用 `.dev.vars`（不要提交到仓库）：
+
+```ini
+ADMIN_PASSWORD=你的管理密码
+SESSION_SECRET=任意长随机字符串
+```
+
+`SESSION_SECRET` 用于签名会话 Cookie，一旦设定并有用户登录后不宜更换，否则需重新登录。
+
 ## 日常使用
 
 ### 写文章
 
 1. 打开 https://northshore-notes.pages.dev/admin 并输入管理员密码。
 2. 点击「新建文章」，填写 slug（小写字母、数字、连字符）、标题、摘要、分类、标签、阅读时长。
-3. 正文支持 Markdown：`##` 标题、`**加粗**`、`` `代码` ``、`-` 列表、`>` 引用。
-4. 选择「发布」或保存为草稿，点击保存。
-5. 文章页地址为 `https://northshore-notes.pages.dev/post.html?slug=<你的slug>`。
+3. 可选：从「媒体库」选一张图作为封面。
+4. 正文支持 Markdown：`##` 标题、`**加粗**`、`` `代码` ``、`-` 列表、`> 引用`、`---` 分隔线、
+   `![说明](图片地址)` 图片、`[链接](地址)` 外链（自动新窗口打开）。
+5. 选择「发布」或保存为草稿，点击保存。
+6. 文章页地址为 `https://northshore-notes.pages.dev/post.html?slug=<你的slug>`。
 
-### 修改页面内容
+字数由服务端按「中文按字、西文按词」统计，展示为「N 分钟读完 (大约 M 个字)」。
 
-站点所有页面的文案都可在后台修改，无需改代码：
+### 上传图片
 
-1. 打开后台，点击「站点设置」。
-2. 按分组编辑：全站品牌、导航菜单、首页首屏、首页侧栏、归档页、标签页、关于页、文章页。
+后台「媒体库」支持拖拽或点击上传：
+
+- 允许格式：JPG / PNG / GIF / WebP / AVIF / SVG
+- 单张上限 8 MB
+- 文件写入 R2 `uploads/YYYY/MM/<随机ID>.<ext>`，D1 `media` 表记录文件名、类型、大小、宽高
+- 图片通过 `/api/img/<key>` 提供，带 `immutable` 缓存头；SVG 额外下发 CSP 阻断脚本执行
+
+媒体库中的图片可直接「插入正文」（生成 `![alt](url)` Markdown）或「设为文章封面」。
+
+### 修改页面内容与外观
+
+站点所有页面的文案都可在后台「站点设置」修改，无需改代码：
+
+1. 打开后台 → 「站点设置」。
+2. 按分组编辑：全站品牌、导航菜单、页脚、首页首屏、首页侧栏、归档页、标签页、关于页、
+   文章页、外观主题、图片资源、显示选项。
 3. 关于页正文支持 Markdown；字段留空表示使用系统默认值。
-4. 点击「保存设置」，刷新前台页面即可看到效果。
+4. 面板顶部显示「待保存变更数」，只提交真正改动的字段，避免把默认值写死进数据库。
+5. 点击「保存设置」，刷新前台页面即可看到效果。
 
-可配置项共 24 个，存储在 D1 的 `settings` 表（键值结构），仅保存被覆盖过的条目，
+可配置项共 **33** 个，存储在 D1 的 `settings` 表（键值结构），仅保存被覆盖过的条目，
 其余在服务端由默认值补齐。
+
+外观相关设置：
+
+| 键 | 说明 |
+|----|------|
+| `accent_color` | 主色调，任意十六进制颜色，自动推导配套的浅色/深色变体 |
+| `theme_mode` | `light` / `dark` / `auto`（跟随系统），页面右上角也可手动切换 |
+| `logo_image` | 左上角站点 Logo 图片 |
+| `favicon_image` | 浏览器标签页图标 |
+| `hero_image` | 首页首屏背景图（浅色下以 14% 透明度叠加） |
+| `show_view_count` | 文章列表是否显示浏览量 |
+| `show_read_time` | 文章列表是否显示阅读时长 |
 
 ### 浏览量
 
@@ -104,20 +202,25 @@ Environment variables → 编辑 `ADMIN_PASSWORD`（Production 和 Preview 都�
 git add . && git commit -m "更新文章或代码" && git push origin main
 ```
 
-本地没有直接可用的 git 凭证时，也可以通过 GitHub REST API 更新文件内容触发部署。
+本地没有直接可用的 git 凭证时，也可以通过 GitHub REST API 的 Contents API 更新文件内容触发部署。
 
-## 本地预览
+## 设计参考
 
-动态功能依赖 Cloudflare 的 D1 与 Pages Functions，本地无法完整运行。纯静态页面可临时预览：
+前台版式参考 [shakyshark.blogspot.com](https://shakyshark.blogspot.com/)、
+[kn007.net](https://kn007.net/)、[cnkirito.moe](https://www.cnkirito.moe/) 的共同做法：
 
-```bash
-python -m http.server 8000
-```
+- 单栏内容流 + 细横线分隔，条目之间靠留白分层
+- 元信息行：`日期 · 分类 · 阅读时长 · 浏览量`，配 14px 线性图标
+- 多色标签胶囊（12 组低饱和配色，按标签名散列稳定取色）
+- 条目右下角「阅读更多 →」入口
+- 正文用 GitHub Primer 配色，深浅两套均满足 4.5:1 对比度
 
 ## 安全说明
 
 - 会话使用 HMAC-SHA256 签名，密钥仅在服务端环境变量中。
 - Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax`。
 - 管理接口全部校验会话，未授权返回 401。
+- 上传接口校验 MIME 白名单与 8 MB 上限；R2 对象键经过安全字符校验，阻断路径穿越。
+- SVG 响应附加 `Content-Security-Policy: default-src 'none'; sandbox`，阻断脚本执行。
 - 建议为 `/admin` 额外配置 Cloudflare Access 作为第二层保护。
 - 部署期间使用过的 GitHub Personal Access Token 与 Cloudflare API Token 应及时撤销轮换。
