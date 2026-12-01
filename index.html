@@ -16,6 +16,10 @@
         <a href="/archive.html" data-setting="nav_archive">归档</a>
         <a href="/tags.html" data-setting="nav_tags">标签</a>
         <a href="/about.html" data-setting="nav_about">关于</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
       </nav>
     </header>
 
@@ -23,10 +27,16 @@
       <div class="eyebrow" data-setting="home_eyebrow">TECH · LIFE · NOTES</div>
       <h1 data-setting="home_title">把思考写下来，让时间给出答案</h1>
       <p data-setting="home_desc">关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。</p>
+      <div class="hero-stats" id="hero-stats" hidden>
+        <div class="hero-stat"><b id="stat-posts">0</b><span>篇文章</span></div>
+        <div class="hero-stat"><b id="stat-views">0</b><span>次浏览</span></div>
+        <div class="hero-stat"><b id="stat-tags">0</b><span>个标签</span></div>
+        <div class="hero-stat"><b id="stat-years">0</b><span>年记录</span></div>
+      </div>
     </section>
 
     <div class="layout">
-      <main id="post-list">
+      <main class="post-feed" id="post-list">
         <div class="loading">正在加载文章…</div>
       </main>
 
@@ -57,15 +67,31 @@
   <script src="/assets/js/site.js"></script>
   <script src="/assets/js/settings.js"></script>
   <script>
+    window.initLocalTheme();
     (async function () {
-      await window.BlogSettings.load();
+      const settings = await window.BlogSettings.load();
+      window.initThemeToggle();
       try {
         const { posts } = await BlogAPI.apiGet('/posts');
         renderPostList(document.getElementById('post-list'), posts);
         renderSidebar(posts);
+
+        // 首屏统计
+        const stats = document.getElementById('hero-stats');
+        if (stats && posts.length) {
+          const views = posts.reduce((sum, p) => sum + (p.views || 0), 0);
+          const tagSet = new Set();
+          posts.forEach((p) => (p.tags || []).forEach((t) => tagSet.add(t)));
+          const years = new Set(posts.map((p) => new Date(p.createdAt).getFullYear()));
+          document.getElementById('stat-posts').textContent = posts.length;
+          document.getElementById('stat-views').textContent = views;
+          document.getElementById('stat-tags').textContent = tagSet.size;
+          document.getElementById('stat-years').textContent = years.size;
+          stats.hidden = false;
+        }
       } catch (e) {
         document.getElementById('post-list').innerHTML =
-          '<p class="post-excerpt">文章加载失败：' + window.escapeHtml(e.message) + '</p>';
+          '<div class="empty-state">文章加载失败：' + window.escapeHtml(e.message) + '</div>';
       }
     })();
   </script>
