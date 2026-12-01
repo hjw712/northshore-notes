@@ -3,24 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>归档 · 北岸随笔</title>
+  <title data-setting="site_title">归档 · 北岸随笔</title>
+  <meta name="description" content="按时间排列的全部文章。" data-setting-attr="content:archive_desc">
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
   <div class="container">
     <header class="site-header">
-      <a class="brand" href="/">北岸随笔</a>
+      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
       <nav class="nav">
-        <a href="/">首页</a>
-        <a class="active" href="/archive.html">归档</a>
-        <a href="/tags.html">标签</a>
-        <a href="/about.html">关于</a>
+        <a href="/" data-setting="nav_home">首页</a>
+        <a class="active" href="/archive.html" data-setting="nav_archive">归档</a>
+        <a href="/tags.html" data-setting="nav_tags">标签</a>
+        <a href="/about.html" data-setting="nav_about">关于</a>
       </nav>
     </header>
 
     <section class="page-head">
-      <h1>归档</h1>
-      <p>按时间排列的全部文章。</p>
+      <h1 data-setting="archive_title">归档</h1>
+      <p data-setting="archive_desc">按时间排列的全部文章。</p>
     </section>
 
     <main id="archive-list">
@@ -28,16 +29,18 @@
     </main>
 
     <footer class="site-footer">
-      <span>© 2026 北岸随笔</span>
-      <span>由 Cloudflare Pages 提供托管</span>
+      <span data-setting="footer_left">© 2026 北岸随笔</span>
+      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
 
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/md.js"></script>
   <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/settings.js"></script>
   <script>
     (async function () {
+      await window.BlogSettings.load();
       const box = document.getElementById('archive-list');
       try {
         const { posts } = await BlogAPI.apiGet('/posts');
