@@ -129,6 +129,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   // —— 外观配置 ——
   accent_color: '#2563eb',      // 主色调（GitHub Primer 蓝）
   theme_mode: 'auto',           // light | dark | auto（默认跟随系统）
+  theme_stamp: '',              // 主题模式版本戳：变更时用于重置访客本机偏好
   logo_image: '',               // 站点 Logo 图片 URL
   favicon_image: '',            // 站点图标 URL
   hero_image: '',               // 首页首屏背景图 URL
@@ -136,7 +137,8 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   show_read_time: 'on',         // on | off
 };
 
-const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+// theme_stamp 由服务端在主题模式变更时自动维护，不接受客户端写入
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'theme_stamp');
 
 /** 设置项的中文分组与说明，供后台渲染与前端提示 */
 const SETTING_GROUPS: { title: string; hint: string; keys: string[] }[] = [
@@ -501,6 +503,20 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (statements.length) {
           await env.DB.batch(statements.map((s) => env.DB.prepare(s.sql).bind(...s.args)));
         }
+
+        // 主题模式变更时同步版本戳。
+        // 前端会比对本机缓存的戳：一旦服务端主题变过，
+        // 就清除访客本机的主题选择，让新的站点默认主题立即生效。
+        const themeTouched = resetList.includes('theme_mode')
+          || Object.prototype.hasOwnProperty.call(incoming, 'theme_mode');
+        if (themeTouched) {
+          const stamp = String(Date.now());
+          await env.DB.prepare(
+            'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ' +
+            'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at'
+          ).bind('theme_stamp', stamp, now).run();
+        }
+
         return json({ ok: true, updated: statements.length, settings: await readSettings(env) });
       }
 
