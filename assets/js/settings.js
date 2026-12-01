@@ -1,11 +1,98 @@
 // 北岸随笔 · 全站设置渲染
-// 所有页面的文案统一由 /api/settings 提供，HTML 内保留原始文案作为降级兜底。
+// 所有页面的文案与外观统一由 /api/settings 提供，HTML 内保留原始内容作为降级兜底。
 (function () {
   const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+  // 校验十六进制颜色，避免非法值污染 CSS 变量
+  function isHexColor(value) {
+    return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(value || '').trim());
+  }
+
+  // 依据主色调推导配套色，保证文字对比度与层级关系
+  function derivePalette(hex) {
+    const raw = hex.replace('#', '');
+    const full = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+    const num = parseInt(full, 16);
+    const r = (num >> 16) & 255;
+    const g = (num >> 8) & 255;
+    const b = num & 255;
+    return {
+      rgb: `${r}, ${g}, ${b}`,
+      soft: `rgba(${r}, ${g}, ${b}, 0.10)`,
+      border: `rgba(${r}, ${g}, ${b}, 0.32)`,
+    };
+  }
+
+  // 应用主题相关设置：CSS 变量、主题模式、favicon、首屏背景图
+  function applyTheme(settings) {
+    const root = document.documentElement;
+
+    // 1. 主色调
+    if (isHexColor(settings.accent_color)) {
+      const accent = settings.accent_color.trim();
+      const p = derivePalette(accent);
+      root.style.setProperty('--accent', accent);
+      root.style.setProperty('--accent-soft', p.soft);
+      root.style.setProperty('--accent-border', p.border);
+    }
+
+    // 2. 主题模式：light / dark / auto
+    const mode = settings.theme_mode || 'light';
+    if (mode === 'auto') {
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+    } else {
+      root.setAttribute('data-theme', mode === 'dark' ? 'dark' : 'light');
+    }
+
+    // 3. 首屏背景图
+    const hero = (settings.hero_image || '').trim();
+    if (hero) {
+      root.style.setProperty('--hero-image', `url("${hero.replace(/"/g, '%22')}")`);
+      document.body.classList.add('has-hero-image');
+    } else {
+      document.body.classList.remove('has-hero-image');
+    }
+  }
+
+  // 应用 Logo 与 favicon
+  function applyImages(settings) {
+    const logo = (settings.logo_image || '').trim();
+    const brand = document.querySelector('.brand');
+    if (brand) {
+      let img = brand.querySelector('.brand-logo');
+      if (logo) {
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'brand-logo';
+          img.alt = '';
+          brand.insertBefore(img, brand.firstChild);
+        }
+        img.src = logo;
+        img.style.display = '';
+      } else if (img) {
+        img.style.display = 'none';
+      }
+    }
+
+    const favicon = (settings.favicon_image || '').trim();
+    if (favicon) {
+      let link = document.querySelector('link[rel="icon"]');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'icon';
+        document.head.appendChild(link);
+      }
+      link.href = favicon;
+    }
+  }
 
   // 应用设置到 DOM
   function apply(settings) {
     if (!settings) return;
+
+    // 缓存当前设置，供其他模块读取显示开关
+    window.BlogSettings.current = settings;
 
     // 纯文本节点：data-setting="key"
     document.querySelectorAll('[data-setting]').forEach((el) => {
@@ -37,6 +124,9 @@
     } else if (settings.site_name) {
       document.title = settings.site_name;
     }
+
+    applyTheme(settings);
+    applyImages(settings);
   }
 
   // 拉取并应用设置
@@ -51,5 +141,5 @@
     }
   }
 
-  window.BlogSettings = { load, apply };
+  window.BlogSettings = { load, apply, applyTheme };
 })();
