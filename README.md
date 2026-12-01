@@ -33,6 +33,8 @@ assets/js/md.js             轻量 Markdown 渲染器（标题锚点 / 图片 / 
 assets/js/site.js           文章列表渲染、标签调色板、主题切换、阅读进度
 assets/js/settings.js       设置加载与外观应用（CSS 变量 / Logo / favicon / 首屏图）
 assets/js/admin.js          后台逻辑（登录 / 编辑器 / 媒体库 / 设置面板）
+assets/img/                 图片源文件（封面与示意图，运行时由 R2 提供）
+tools/make-cover.py         封面图生成脚本（纯 Python，无第三方依赖）
 ```
 
 ## API 接口
@@ -132,6 +134,17 @@ SESSION_SECRET=任意长随机字符串
 ```
 
 `SESSION_SECRET` 用于签名会话 Cookie，一旦设定并有用户登录后不宜更换，否则需重新登录。
+
+### 生成封面图
+
+封面图用纯 Python 脚本生成，无需安装任何依赖：
+
+```bash
+python tools/make-cover.py                # 输出 assets/img/cover.png
+python tools/make-cover.py out/hero.png   # 指定输出路径
+```
+
+生成后在后台「媒体库」上传，设为文章封面即可。
 
 ## 日常使用
 
