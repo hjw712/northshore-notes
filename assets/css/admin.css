@@ -52,6 +52,16 @@
 .editor-content { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; line-height: 1.6; }
 .editor-actions { display: flex; gap: 10px; margin-top: 8px; }
 
+.settings-group {
+  padding: 20px 0 8px;
+  border-top: 1px solid var(--border);
+}
+.settings-group:first-of-type { border-top: none; padding-top: 4px; }
+.settings-group-title {
+  font-size: 15px; font-weight: 500; margin: 0 0 14px; color: var(--text);
+}
+.settings-group .field { margin-bottom: 12px; }
+
 @media (max-width: 720px) {
   .post-table th:nth-child(4), .post-table td:nth-child(4),
   .post-table th:nth-child(5), .post-table td:nth-child(5) { display: none; }
