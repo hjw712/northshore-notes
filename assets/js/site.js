@@ -1,5 +1,5 @@
 // 北岸随笔 · 前台公共渲染
-// 包含：日期格式化、文章列表渲染、侧栏渲染、主题切换、阅读进度
+// 参考 kn007 / cnkirito 的列表结构：日期 · 分类 · 阅读时长 → 标题 → 摘要 → 标签 + 阅读更多
 
 function formatDate(iso) {
   const d = new Date(iso);
@@ -11,7 +11,7 @@ function formatDateShort(iso) {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
   const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function postHref(post) {
@@ -30,9 +30,43 @@ const ICONS = {
   moon: '<svg class="icon-moon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
 };
 
+/* ---------- 多色标签：由标签名散列出色相 ---------- */
+
+// 稳定散列：同一标签名始终得到同一色相
+function hashString(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) {
+    h = (h << 5) - h + str.charCodeAt(i);
+    h |= 0;
+  }
+  return Math.abs(h);
+}
+
+// 12 组精心挑选的低饱和色相，浅色/深色模式各配一套前景与背景
+const TAG_PALETTE = [
+  { light: ['#ddf4ff', '#0969da'], dark: ['#121d2f', '#79c0ff'] },   // 蓝
+  { light: ['#dafbe1', '#1a7f37'], dark: ['#12261a', '#56d364'] },   // 绿
+  { light: ['#fff8c5', '#9a6700'], dark: ['#272115', '#e3b341'] },   // 黄
+  { light: ['#ffebe9', '#cf222e'], dark: ['#2b1618', '#ff7b72'] },   // 红
+  { light: ['#fbefff', '#8250df'], dark: ['#251a33', '#d2a8ff'] },   // 紫
+  { light: ['#fff0e8', '#bc4c00'], dark: ['#2b1a12', '#ffa657'] },   // 橙
+  { light: ['#eaeef2', '#57606a'], dark: ['#1c2128', '#8b949e'] },   // 灰
+  { light: ['#e7f6ef', '#0f766e'], dark: ['#10201e', '#56d4c0'] },   // 青
+  { light: ['#f6e9ff', '#a475e9'], dark: ['#241a2f', '#c297ff'] },   // 淡紫
+  { light: ['#e8f4f8', '#0e7490'], dark: ['#0f1f24', '#67d1e8'] },   // 蓝绿
+  { light: ['#fdeef2', '#b6234f'], dark: ['#2a1219', '#ff8fa8'] },   // 玫红
+  { light: ['#f2f0e6', '#7a6a2f'], dark: ['#222017', '#c9bd7d'] },   // 卡其
+];
+
+function tagStyle(name) {
+  const p = TAG_PALETTE[hashString(String(name)) % TAG_PALETTE.length];
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const pair = dark ? p.dark : p.light;
+  return `background:${pair[0]};color:${pair[1]};`;
+}
+
 /* ---------- 显示开关 ---------- */
 
-/** 读取全局显示选项（浏览量、阅读时长） */
 function getDisplayFlags() {
   const flags = { showViewCount: true, showReadTime: true };
   const s = window.BlogSettings && window.BlogSettings.current;
@@ -43,7 +77,27 @@ function getDisplayFlags() {
   return flags;
 }
 
-/* ---------- 文章列表渲染 ---------- */
+/* ---------- 字数与阅读时长 ---------- */
+
+// 中文按字计、西文按词计
+function countWords(text) {
+  const str = String(text || '');
+  const cjk = (str.match(/[一-鿿　-〿]/g) || []).length;
+  const latin = (str.replace(/[一-鿿　-〿]/g, ' ').match(/[A-Za-z0-9]+/g) || []).length;
+  return cjk + latin;
+}
+
+// 参考站的表述：「8 分钟读完 (大约 2130 个字)」
+function readTimeLabel(post) {
+  const minutes = Number(post.readTime) || 5;
+  const words = post.wordCount || countWords(post.content || '');
+  const m = minutes >= 60
+    ? Math.floor(minutes / 60) + ' 小时'
+    : minutes + ' 分钟';
+  return `${m}读完 (大约 ${words} 个字)`;
+}
+
+/* ---------- 元信息行 ---------- */
 
 function buildMeta(p, opts) {
   const flags = opts && opts.flags ? opts.flags : getDisplayFlags();
@@ -53,17 +107,31 @@ function buildMeta(p, opts) {
   );
   if (p.category) {
     parts.push(
-      `<span class="meta-item">${ICONS.folder}${window.escapeHtml(p.category)}</span>`
+      `<a class="meta-item" href="/tags.html#${encodeURIComponent(p.category)}">${ICONS.folder}${window.escapeHtml(p.category)}</a>`
     );
   }
   if (flags.showReadTime) {
-    parts.push(`<span class="meta-item">${ICONS.clock}${p.readTime} 分钟阅读</span>`);
+    parts.push(`<span class="meta-item meta-read">${ICONS.clock}${window.escapeHtml(readTimeLabel(p))}</span>`);
   }
   if (flags.showViewCount) {
     parts.push(`<span class="meta-item">${ICONS.eye}${p.views} 次浏览</span>`);
   }
-  return parts.join('<span class="dot"></span>');
+  return parts.join('<span class="meta-sep">·</span>');
 }
+
+/* ---------- 标签渲染 ---------- */
+
+function renderTags(tags, withCount) {
+  if (!tags || !tags.length) return '';
+  return `<div class="post-tags">${tags
+    .map((t) => {
+      const count = withCount && withCount[t] ? `<span class="tag-count">${withCount[t]}</span>` : '';
+      return `<a class="tag" style="${tagStyle(t)}" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}${count}</a>`;
+    })
+    .join('')}</div>`;
+}
+
+/* ---------- 文章列表：单栏内容流 ---------- */
 
 function renderPostList(container, posts) {
   if (!posts || !posts.length) {
@@ -71,56 +139,28 @@ function renderPostList(container, posts) {
     return;
   }
   const flags = getDisplayFlags();
-  const [featured, ...rest] = posts;
 
-  // 头条文章
-  let html = '';
-  if (featured) {
-    const cover = featured.coverImage
-      ? `<div class="post-cover"><img src="${window.escapeHtml(featured.coverImage)}" alt="" loading="eager" decoding="async"></div>`
-      : '';
-    html += `
-      <article class="post-featured${cover ? '' : ' no-cover'}">
-        ${cover}
-        <div>
-          <div class="post-meta">${buildMeta(featured, { flags })}</div>
-          <h2 class="post-title"><a href="${postHref(featured)}">${window.escapeHtml(featured.title)}</a></h2>
-          ${featured.excerpt ? `<p class="post-excerpt">${window.escapeHtml(featured.excerpt)}</p>` : ''}
-          ${renderTags(featured.tags)}
-        </div>
-      </article>
-    `;
-  }
-
-  // 其余文章
-  html += rest.map((p) => {
+  container.innerHTML = posts.map((p) => {
     const cover = p.coverImage
-      ? `<div class="post-cover"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></div>`
+      ? `<a class="post-cover" href="${postHref(p)}"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></a>`
       : '';
     return `
-      <article class="post-item">
-        <div>
-          <div class="post-meta">${buildMeta(p, { flags })}</div>
-          <h3 class="post-title"><a href="${postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
-          ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
-          ${renderTags(p.tags)}
-        </div>
+      <article class="post-entry">
         ${cover}
+        <div class="post-meta">${buildMeta(p, { flags })}</div>
+        <h2 class="post-title"><a href="${postHref(p)}">${window.escapeHtml(p.title)}</a></h2>
+        ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
+        <div class="post-foot">
+          ${renderTags(p.tags)}
+          <a class="read-more" href="${postHref(p)}">阅读更多</a>
+        </div>
       </article>
+      <hr class="post-sep">
     `;
   }).join('');
-
-  container.innerHTML = html;
 }
 
-function renderTags(tags) {
-  if (!tags || !tags.length) return '';
-  return `<div class="post-tags">${tags
-    .map((t) => `<a class="tag" href="/tags.html#${encodeURIComponent(t)}">#${window.escapeHtml(t)}</a>`)
-    .join('')}</div>`;
-}
-
-/* ---------- 侧栏渲染 ---------- */
+/* ---------- 侧栏 ---------- */
 
 function renderSidebar(posts) {
   const tagCounts = {};
@@ -129,7 +169,7 @@ function renderSidebar(posts) {
   const sideTags = document.getElementById('side-tags');
   if (sideTags) {
     sideTags.innerHTML = tags.length
-      ? tags.map((t) => `<a class="tag" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}<span class="tag-count">${tagCounts[t]}</span></a>`).join('')
+      ? tags.map((t) => `<a class="tag" style="${tagStyle(t)}" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}<span class="tag-count">${tagCounts[t]}</span></a>`).join('')
       : '<span class="post-excerpt">暂无标签</span>';
   }
 
@@ -157,10 +197,13 @@ function initThemeToggle() {
     const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
     try { localStorage.setItem('nb-theme', next); } catch (e) {}
+    // 标签色随主题变化，重绘侧栏与列表中的胶囊
+    if (window.BlogSettings && window.BlogSettings.current) {
+      window.BlogSettings.apply(window.BlogSettings.current);
+    }
   });
 }
 
-/** 用户手动选择过主题后，优先于后台设置的 auto 模式 */
 function initLocalTheme() {
   try {
     const saved = localStorage.getItem('nb-theme');
@@ -197,6 +240,10 @@ window.formatDate = formatDate;
 window.formatDateShort = formatDateShort;
 window.postHref = postHref;
 window.ICONS = ICONS;
+window.tagStyle = tagStyle;
+window.readTimeLabel = readTimeLabel;
+window.countWords = countWords;
+window.renderTags = renderTags;
 window.initThemeToggle = initThemeToggle;
 window.initLocalTheme = initLocalTheme;
 window.initReadingProgress = initReadingProgress;
