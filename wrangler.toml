@@ -7,3 +7,8 @@ compatibility_flags = ["nodejs_compat"]
 binding = "DB"
 database_name = "northshore-db"
 database_id = "7fa44ee3-9b98-4d0f-ae65-724c03776e7f"
+
+# R2 桶：存放后台上传的图片
+[[r2_buckets]]
+binding = "IMAGES"
+bucket_name = "rinblog"
