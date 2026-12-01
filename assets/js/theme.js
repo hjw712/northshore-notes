@@ -15,6 +15,7 @@
 (function () {
   const KEY_USER = 'nb-theme-user';       // 'light' | 'dark' | 'auto' | null
   const KEY_DEFAULT = 'nb-theme-default'; // 站点设置 theme_mode 的本地缓存
+  const KEY_STAMP = 'nb-theme-stamp';     // 站点主题版本戳，用于感知「站点主题变了」
 
   // 三种模式按此顺序循环
   const MODES = ['light', 'dark', 'auto'];
@@ -108,8 +109,18 @@
 
   // 站点设置变更：只更新「默认主题」缓存，
   // 用户已有的显式选择优先级更高，不会被覆盖。
-  function setSiteDefault(mode) {
+  function setSiteDefault(mode, stamp) {
     const m = normalize(mode) || 'light';
+
+    // 版本戳变化 = 站点主题被管理员改过。
+    // 此时清除访客本机的旧选择，让新的站点默认主题对所有人立即生效。
+    const prevStamp = readLocal(KEY_STAMP);
+    const nextStamp = stamp || prevStamp || '';
+    if (nextStamp && prevStamp && nextStamp !== prevStamp) {
+      writeLocal(KEY_USER, null);
+    }
+    writeLocal(KEY_STAMP, nextStamp || null);
+
     writeLocal(KEY_DEFAULT, m);
     apply(resolveMode());
     return m;
