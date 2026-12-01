@@ -12,9 +12,18 @@ function inline(text) {
   out = out.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
   out = out.replace(/\*\*([^*]+)\*\*/g, (_, s) => `<strong>${s}</strong>`);
   out = out.replace(/\*([^*]+)\*/g, (_, s) => `<em>${s}</em>`);
+  // 图片：![alt](src) —— 放在链接处理之前，避免 alt 中的方括号干扰
+  out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g, (_, alt, src, title) => {
+    const safe = /^(https?:\/\/|\/)/i.test(src) ? src : '';
+    if (!safe) return '';
+    const t = title ? ` title="${title}"` : '';
+    return `<img src="${safe}" alt="${alt}"${t} loading="lazy" decoding="async">`;
+  });
   out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
     const safe = /^(https?:\/\/|\/)/.test(href) ? href : '#';
-    return `<a href="${safe}" rel="noopener">${label}</a>`;
+    const external = /^https?:\/\//i.test(href);
+    const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : '';
+    return `<a href="${safe}"${attrs}>${label}</a>`;
   });
   return out;
 }
