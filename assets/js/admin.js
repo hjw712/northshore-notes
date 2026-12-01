@@ -12,6 +12,8 @@
   let settingsBaseline = {};   // 打开设置面板时的值，用于计算「变更项」
   let settingsDefaults = {};   // 服务端默认值，用于「恢复默认」
   let mediaCache = [];
+  let mediaFilter = 'all';     // 媒体库筛选：all | image | video
+  let pickerMode = 'image';    // 选择器用途：image（封面/Logo） | video（插入正文）
 
   function show(view) {
     [loginView, adminView, editorView, settingsView, mediaView].forEach((v) => {
@@ -206,7 +208,7 @@
       input.value = item.url;
       input.dispatchEvent(new Event('input'));
       msg('admin-message', '已选择图片：' + item.filename);
-    });
+    }, 'image');
   }
 
   $('cover-pick').addEventListener('click', () => pickImage('f-cover'));
@@ -217,15 +219,49 @@
       const ta = $('f-content');
       const alt = (item.filename || '图片').replace(/\.[^.]+$/, '');
       const snippet = `![${alt}](${item.url})`;
-      const start = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
-      const end = ta.selectionEnd != null ? ta.selectionEnd : ta.value.length;
-      ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
-      ta.focus();
-      ta.selectionStart = ta.selectionEnd = start + snippet.length;
-    });
+      insertAtCursor(ta, snippet);
+    }, 'image');
   });
 
+  // 正文插入视频：生成 !video[说明](地址) 标记
+  $('content-insert-video').addEventListener('click', () => {
+    openPicker((item) => {
+      const ta = $('f-content');
+      const alt = (item.filename || '视频').replace(/\.[^.]+$/, '');
+      const snippet = `!video[${alt}](${item.url})`;
+      insertAtCursor(ta, snippet);
+    }, 'video');
+  });
+
+  /**
+   * 在 textarea 光标处插入文本。
+   * 若没有焦点或光标位置不可用，则追加到末尾。
+   */
+  function insertAtCursor(ta, snippet) {
+    if (!ta) return;
+    const start = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+    const end = ta.selectionEnd != null ? ta.selectionEnd : start;
+    ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+    ta.focus();
+    ta.selectionStart = ta.selectionEnd = start + snippet.length;
+  }
+
   // ========== 媒体库 ==========
+
+  /** 媒体类型：兼容旧数据（无 kind 字段时按 content_type 推断） */
+  function mediaKind(m) {
+    if (m.kind) return m.kind;
+    return String(m.contentType || '').indexOf('video/') === 0 ? 'video' : 'image';
+  }
+
+  /** 秒 → mm:ss */
+  function formatDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    if (!s) return '';
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ':' + String(r).padStart(2, '0');
+  }
 
   async function loadMedia() {
     const box = $('media-grid');
@@ -233,28 +269,82 @@
     try {
       const { media } = await BlogAPI.apiGet('/admin/media');
       mediaCache = media || [];
-      if (!mediaCache.length) {
-        box.innerHTML = '<div class="empty-state">还没有上传任何图片。</div>';
-        return;
-      }
-      box.innerHTML = mediaCache.map((m) => `
-        <figure class="media-item" data-url="${window.escapeHtml(m.url)}" data-id="${m.id}">
-          <img src="${window.escapeHtml(m.url)}" alt="${window.escapeHtml(m.filename)}" loading="lazy">
+      renderMedia();
+    } catch (err) {
+      box.innerHTML = '<p class="form-error">加载失败：' + window.escapeHtml(err.message) + '</p>';
+    }
+  }
+
+  function renderMedia() {
+    const box = $('media-grid');
+    const list = mediaCache.filter((m) => mediaFilter === 'all' || mediaKind(m) === mediaFilter);
+
+    // 更新筛选按钮的选中态
+    document.querySelectorAll('[data-media-filter]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-media-filter') === mediaFilter);
+    });
+
+    if (!mediaCache.length) {
+      box.innerHTML = '<div class="empty-state">还没有上传任何文件。</div>';
+      return;
+    }
+    if (!list.length) {
+      box.innerHTML = '<div class="empty-state">该分类下暂无文件。</div>';
+      return;
+    }
+
+    box.innerHTML = list.map((m) => {
+      const kind = mediaKind(m);
+      const isVideo = kind === 'video';
+      const dur = formatDuration(m.duration);
+      const preview = isVideo
+        ? `<video class="media-thumb" src="${window.escapeHtml(m.url)}" preload="metadata" muted playsinline></video>`
+        : `<img src="${window.escapeHtml(m.url)}" alt="${window.escapeHtml(m.filename)}" loading="lazy">`;
+      const badge = isVideo
+        ? `<span class="media-badge is-video">视频${dur ? ' · ' + dur : ''}</span>`
+        : '<span class="media-badge">图片</span>';
+      const useLabel = isVideo ? '插入视频' : '插入图片';
+      return `
+        <figure class="media-item${isVideo ? ' is-video' : ''}" data-url="${window.escapeHtml(m.url)}" data-id="${m.id}" data-kind="${kind}">
+          <div class="media-thumb-box">
+            ${preview}
+            ${badge}
+          </div>
           <figcaption>
             <span class="media-name" title="${window.escapeHtml(m.filename)}">${window.escapeHtml(m.filename || '未命名')}</span>
             <span class="media-size">${formatBytes(m.size)}</span>
           </figcaption>
           <div class="media-actions">
             <button class="btn btn-sm act-copy">复制链接</button>
-            <button class="btn btn-sm act-use">插入正文</button>
+            <button class="btn btn-sm act-use">${useLabel}</button>
             <button class="btn btn-sm btn-danger act-del">删除</button>
           </div>
         </figure>
-      `).join('');
-    } catch (err) {
-      box.innerHTML = '<p class="form-error">加载失败：' + window.escapeHtml(err.message) + '</p>';
-    }
+      `;
+    }).join('');
+
+    // 视频缩略图跳到第 1 秒再暂停，避开首帧的黑场，
+    // 否则列表里只会看到一个空白的深色块。
+    box.querySelectorAll('video.media-thumb').forEach((v) => {
+      const seek = () => {
+        try {
+          v.currentTime = Math.min(1, (v.duration || 2) / 3);
+        } catch (e) {
+          // 某些浏览器对未就绪的 video 设 currentTime 会抛错，忽略即可
+        }
+      };
+      if (v.readyState >= 1) seek();
+      else v.addEventListener('loadedmetadata', seek, { once: true });
+    });
   }
+
+  // 媒体库类型筛选
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-media-filter]');
+    if (!btn) return;
+    mediaFilter = btn.getAttribute('data-media-filter');
+    renderMedia();
+  });
 
   function formatBytes(n) {
     if (!n) return '0 B';
@@ -280,7 +370,13 @@
     let ok = 0;
     for (const file of list) {
       try {
-        await BlogAPI.apiUpload('/admin/upload', file);
+        // 视频需要先读出时长与画面尺寸，一并提交给服务端入库
+        const extra = {};
+        if (String(file.type || '').indexOf('video/') === 0) {
+          const meta = await probeVideo(file);
+          if (meta.duration) extra.duration = String(Math.round(meta.duration));
+        }
+        await BlogAPI.apiUpload('/admin/upload', file, 'file', extra);
         ok++;
       } catch (e) {
         msg('media-message', '「' + file.name + '」上传失败：' + e.message, true);
@@ -288,8 +384,33 @@
       }
       msg('media-message', '正在上传 ' + ok + '/' + list.length + '…');
     }
-    msg('media-message', '上传完成，共 ' + ok + ' 张图片。');
+    msg('media-message', '上传完成，共 ' + ok + ' 个文件。');
     await loadMedia();
+  }
+
+  /**
+   * 读取本地视频的时长与尺寸。
+   * 用一个离屏 <video> 元素加载 blob URL，拿到 metadata 后立即释放。
+   */
+  function probeVideo(file) {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (v) => {
+        if (settled) return;
+        settled = true;
+        URL.revokeObjectURL(url);
+        resolve(v);
+      };
+      const url = URL.createObjectURL(file);
+      const v = document.createElement('video');
+      v.preload = 'metadata';
+      v.muted = true;
+      v.onloadedmetadata = () => done({ duration: v.duration, width: v.videoWidth, height: v.videoHeight });
+      v.onerror = () => done({ duration: 0, width: 0, height: 0 });
+      // 某些容器（如部分 mov）读不到时长，5 秒后按 0 处理，不阻塞上传
+      setTimeout(() => done({ duration: 0, width: 0, height: 0 }), 5000);
+      v.src = url;
+    });
   }
 
   $('media-file').addEventListener('change', (e) => {
@@ -330,20 +451,20 @@
     }
     if (e.target.classList.contains('act-use')) {
       const ta = $('f-content');
-      const alt = (media.filename || '图片').replace(/\.[^.]+$/, '');
-      const snippet = `![${alt}](${url})`;
+      const isVideo = mediaKind(media) === 'video';
+      const alt = (media.filename || (isVideo ? '视频' : '图片')).replace(/\.[^.]+$/, '');
+      const snippet = isVideo ? `!video[${alt}](${url})` : `![${alt}](${url})`;
       if (ta && ta.offsetParent !== null) {
-        const start = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
-        ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(ta.selectionEnd || start);
-        ta.focus();
+        insertAtCursor(ta, snippet);
+        msg('media-message', '已插入' + (isVideo ? '视频' : '图片') + '标记到正文。');
       } else {
         await copyToClipboard(snippet);
+        msg('media-message', '已复制' + (isVideo ? '视频' : '图片') + '标记到剪贴板。');
       }
-      msg('media-message', '已插入图片标记到正文。');
       return;
     }
     if (e.target.classList.contains('act-del')) {
-      if (!confirm('确定删除这张图片吗？引用它的位置将无法显示。')) return;
+      if (!confirm('确定删除这个文件吗？引用它的位置将无法显示。')) return;
       try {
         await BlogAPI.apiDelete('/admin/media/' + id);
         msg('media-message', '已删除');
@@ -358,12 +479,22 @@
     try { await navigator.clipboard.writeText(text); } catch (e) {}
   }
 
-  // ========== 图片选择器（弹窗） ==========
+  // ========== 媒体选择器（弹窗） ==========
 
   let pickerCallback = null;
 
-  function openPicker(cb) {
+  /**
+   * 打开选择器。
+   * mode = 'image' 时只显示图片（用于封面 / Logo / 图标）；
+   * mode = 'video' 时只显示视频（用于插入正文）。
+   */
+  function openPicker(cb, mode = 'image') {
     pickerCallback = cb;
+    pickerMode = mode;
+    const isVideo = mode === 'video';
+    $('picker-title').textContent = isVideo ? '选择视频' : '选择图片';
+    $('picker-upload').accept = isVideo ? 'video/*' : 'image/*';
+    $('picker-upload-btn').textContent = isVideo ? '上传新视频' : '上传新图片';
     $('picker').style.display = 'flex';
     loadPickerMedia();
   }
@@ -383,16 +514,35 @@
     box.innerHTML = '<div class="loading">正在加载…</div>';
     try {
       const { media } = await BlogAPI.apiGet('/admin/media');
-      if (!media || !media.length) {
-        box.innerHTML = '<div class="empty-state">媒体库为空，请先到「媒体库」上传图片。</div>';
+      const wantVideo = pickerMode === 'video';
+      const list = (media || []).filter((m) => (mediaKind(m) === 'video') === wantVideo);
+      if (!list.length) {
+        box.innerHTML = `<div class="empty-state">${wantVideo ? '媒体库还没有视频，请先上传。' : '媒体库还没有图片，请先上传。'}</div>`;
         return;
       }
-      box.innerHTML = media.map((m) => `
-        <button class="picker-item" data-url="${window.escapeHtml(m.url)}" data-name="${window.escapeHtml(m.filename)}">
-          <img src="${window.escapeHtml(m.url)}" alt="${window.escapeHtml(m.filename)}" loading="lazy">
-          <span>${window.escapeHtml(m.filename || '未命名')}</span>
-        </button>
-      `).join('');
+      box.innerHTML = list.map((m) => {
+        const kind = mediaKind(m);
+        const thumb = kind === 'video'
+          ? `<video class="picker-thumb" src="${window.escapeHtml(m.url)}" preload="metadata" muted playsinline></video>`
+          : `<img src="${window.escapeHtml(m.url)}" alt="${window.escapeHtml(m.filename)}" loading="lazy">`;
+        const dur = formatDuration(m.duration);
+        const label = window.escapeHtml(m.filename || '未命名') + (dur ? ' · ' + dur : '');
+        return `
+          <button type="button" class="picker-item" data-url="${window.escapeHtml(m.url)}" data-name="${window.escapeHtml(m.filename)}">
+            ${thumb}
+            <span>${label}</span>
+          </button>
+        `;
+      }).join('');
+
+      // 与媒体库一致：跳到第 1 秒避开黑场首帧
+      box.querySelectorAll('video.picker-thumb').forEach((v) => {
+        const seek = () => {
+          try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch (e) {}
+        };
+        if (v.readyState >= 1) seek();
+        else v.addEventListener('loadedmetadata', seek, { once: true });
+      });
     } catch (err) {
       box.innerHTML = '<p class="form-error">加载失败：' + window.escapeHtml(err.message) + '</p>';
     }
@@ -414,7 +564,12 @@
     e.target.value = '';
     if (!file) return;
     try {
-      const { media } = await BlogAPI.apiUpload('/admin/upload', file);
+      const extra = {};
+      if (String(file.type || '').indexOf('video/') === 0) {
+        const meta = await probeVideo(file);
+        if (meta.duration) extra.duration = String(Math.round(meta.duration));
+      }
+      const { media } = await BlogAPI.apiUpload('/admin/upload', file, 'file', extra);
       await loadPickerMedia();
       if (pickerCallback) {
         pickerCallback(media);
@@ -585,7 +740,7 @@
         input.dispatchEvent(new Event('input'));
         msg('settings-message', '已选择图片：' + (item.filename || item.url));
       }
-    });
+    }, 'image');
   });
 
   document.addEventListener('click', (e) => {

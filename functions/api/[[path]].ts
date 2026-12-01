@@ -6,6 +6,7 @@
 //   GET    /api/posts               已发布文章列表
 //   GET    /api/posts/:slug         文章详情（浏览量 +1）
 //   GET    /api/img/:key            从 R2 读取图片
+//   GET    /api/video/:key          从 R2 读取视频（支持 Range 分片）
 //   POST   /api/auth/login          管理员登录
 //   POST   /api/auth/logout         退出登录
 //
@@ -18,8 +19,8 @@
 //   PUT    /api/admin/posts/:id     更新文章
 //   DELETE /api/admin/posts/:id     删除文章
 //   GET    /api/admin/media         媒体库列表
-//   POST   /api/admin/upload        上传图片到 R2
-//   DELETE /api/admin/media/:id     删除图片（R2 + D1）
+//   POST   /api/admin/upload        上传图片 / 视频到 R2
+//   DELETE /api/admin/media/:id     删除媒体（R2 + D1）
 
 interface Env {
   DB: D1Database;
@@ -55,6 +56,8 @@ interface MediaRow {
   width: number;
   height: number;
   url: string;
+  kind: string;
+  duration: number;
   created_at: string;
 }
 
@@ -63,6 +66,9 @@ const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
 /** 单张图片大小上限：8 MB */
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+/** 单个视频大小上限：100 MB（受 Cloudflare Pages 单次请求体上限约束） */
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
 /** 允许上传的图片类型 → 文件扩展名 */
 const ALLOWED_IMAGE_TYPES: Record<string, string> = {
@@ -73,6 +79,79 @@ const ALLOWED_IMAGE_TYPES: Record<string, string> = {
   'image/avif': 'avif',
   'image/svg+xml': 'svg',
 };
+
+/** 允许上传的视频类型 → 文件扩展名 */
+const ALLOWED_VIDEO_TYPES: Record<string, string> = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/quicktime': 'mov',
+  'video/x-m4v': 'm4v',
+  'video/ogg': 'ogv',
+  'video/x-msvideo': 'avi',
+};
+
+/**
+ * 校验文件头是否真的是视频容器。
+ * 浏览器的 Content-Type 可以被伪造，只信 MIME 会让任意文件（哪怕是 HTML）
+ * 以视频形式落库并在站点上分发，因此这里按容器格式做魔数比对。
+ */
+function looksLikeVideo(buf: ArrayBuffer, type: string): boolean {
+  const b = new Uint8Array(buf);
+  if (b.length < 12) return false;
+  const ascii = (offset: number, len: number) =>
+    String.fromCharCode(...Array.from(b.slice(offset, offset + len)));
+
+  // MP4 / MOV / M4V：第 4-8 字节是 'ftyp'
+  if (type === 'video/mp4' || type === 'video/quicktime' || type === 'video/x-m4v') {
+    return ascii(4, 4) === 'ftyp';
+  }
+  // WebM / Matroska：EBML 魔数 0x1A45DFA3
+  if (type === 'video/webm') {
+    return b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3;
+  }
+  // OGG：'OggS'
+  if (type === 'video/ogg') {
+    return ascii(0, 4) === 'OggS';
+  }
+  // AVI：'RIFF' .... 'AVI '
+  if (type === 'video/x-msvideo') {
+    return ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'AVI ';
+  }
+  return false;
+}
+
+/**
+ * 校验文件头是否真的是图片。
+ * 与视频同理：MIME 由浏览器上报，可被伪造，
+ * 这里按各格式的固定魔数比对，阻止 HTML/SVG 脚本伪装成图片落库。
+ */
+function looksLikeImage(buf: ArrayBuffer, type: string): boolean {
+  const b = new Uint8Array(buf);
+  if (b.length < 4) return false;
+  const ascii = (offset: number, len: number) =>
+    String.fromCharCode(...Array.from(b.slice(offset, offset + len)));
+
+  switch (type) {
+    case 'image/jpeg':
+      return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    case 'image/png':
+      return ascii(0, 8) === '\x89PNG\r\n\x1a\n';
+    case 'image/gif':
+      return ascii(0, 6) === 'GIF87a' || ascii(0, 6) === 'GIF89a';
+    case 'image/webp':
+      return ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP';
+    case 'image/avif':
+      return ascii(4, 4) === 'ftyp' && ascii(8, 4).indexOf('avif') >= 0;
+    case 'image/svg+xml': {
+      const head = new TextDecoder('utf-8', { fatal: false })
+        .decode(new Uint8Array(buf).slice(0, 1024))
+        .trim();
+      return /^<(\?xml|svg|!DOCTYPE\s+svg)/i.test(head) || /<svg[\s>]/i.test(head);
+    }
+    default:
+      return false;
+  }
+}
 
 // 全站默认设置：所有页面的可编辑文案与外观配置。
 // 存于 settings 表的记录覆盖此处的默认值；表中不存在的键回落至此。
@@ -249,6 +328,7 @@ function publicPost(row: PostRow, withContent = false) {
 }
 
 function publicMedia(row: MediaRow) {
+  const kind = row.kind || (String(row.content_type || '').startsWith('video/') ? 'video' : 'image');
   return {
     id: row.id,
     key: row.key,
@@ -258,6 +338,8 @@ function publicMedia(row: MediaRow) {
     width: row.width,
     height: row.height,
     url: row.url,
+    kind,
+    duration: row.duration || 0,
     createdAt: row.created_at,
   };
 }
@@ -363,13 +445,13 @@ function readImageSize(buf: ArrayBuffer, type: string): { width: number; height:
   return { width: 0, height: 0 };
 }
 
-/** 生成安全的对象键：uploads/YYYY/MM/<uuid>.<ext> */
-function buildObjectKey(ext: string): string {
+/** 生成安全的对象键：<prefix>/YYYY/MM/<uuid>.<ext> */
+function buildObjectKey(ext: string, prefix = 'uploads'): string {
   const now = new Date();
   const y = now.getUTCFullYear();
   const m = String(now.getUTCMonth() + 1).padStart(2, '0');
   const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-  return `uploads/${y}/${m}/${rand}.${ext}`;
+  return `${prefix}/${y}/${m}/${rand}.${ext}`;
 }
 
 /** R2 对象键只允许安全字符，避免路径穿越 */
@@ -409,6 +491,67 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
       }
       return new Response(object.body, { headers });
+    }
+
+    // GET /api/video/:key —— 从 R2 读取视频
+    // 支持 HTTP Range：浏览器才能拖动进度条、按需拉取分片，
+    // 而不必一次性下载整个文件（视频普遍有几十 MB）。
+    if (segments.length >= 2 && segments[0] === 'video' && method === 'GET') {
+      const key = segments.slice(1).join('/');
+      if (!isSafeKey(key)) return new Response('Bad key', { status: 400 });
+
+      // head 拿到总大小与类型，不消耗对象体
+      const meta = await env.IMAGES.head(key);
+      if (!meta) return new Response('Not found', { status: 404 });
+      const total = meta.size;
+      const contentType = meta.httpMetadata?.contentType || 'video/mp4';
+
+      const baseHeaders = new Headers();
+      baseHeaders.set('content-type', contentType);
+      baseHeaders.set('accept-ranges', 'bytes');
+      baseHeaders.set('x-content-type-options', 'nosniff');
+      baseHeaders.set('cache-control', 'public, max-age=31536000, immutable');
+
+      const rangeHeader = request.headers.get('range') || '';
+      const match = rangeHeader.match(/^bytes=(\d*)-(\d*)$/);
+
+      // 无 Range 或 Range 格式非法 → 返回完整对象
+      if (!match || (!match[1] && !match[2])) {
+        const object = await env.IMAGES.get(key);
+        if (!object) return new Response('Not found', { status: 404 });
+        baseHeaders.set('content-length', String(total));
+        return new Response(object.body, { status: 200, headers: baseHeaders });
+      }
+
+      let start: number;
+      let end: number;
+      if (match[1] === '') {
+        // 后缀范围：bytes=-N 表示最后 N 字节
+        const suffix = Number(match[2]);
+        if (!Number.isFinite(suffix) || suffix <= 0) {
+          baseHeaders.set('content-range', `bytes */${total}`);
+          return new Response(null, { status: 416, headers: baseHeaders });
+        }
+        start = Math.max(0, total - suffix);
+        end = total - 1;
+      } else {
+        start = Number(match[1]);
+        end = match[2] === '' ? total - 1 : Number(match[2]);
+      }
+
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+        baseHeaders.set('content-range', `bytes */${total}`);
+        return new Response(null, { status: 416, headers: baseHeaders });
+      }
+      end = Math.min(end, total - 1);
+
+      const length = end - start + 1;
+      const ranged = await env.IMAGES.get(key, { range: { offset: start, length } });
+      if (!ranged) return new Response('Not found', { status: 404 });
+
+      baseHeaders.set('content-range', `bytes ${start}-${end}/${total}`);
+      baseHeaders.set('content-length', String(length));
+      return new Response(ranged.body, { status: 206, headers: baseHeaders });
     }
 
     // GET /api/posts —— 已发布文章列表
@@ -526,7 +669,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         return json({ ok: true, media: (results as MediaRow[]).map(publicMedia) });
       }
 
-      // POST /api/admin/upload —— 上传图片到 R2
+      // POST /api/admin/upload —— 上传图片 / 视频到 R2
       if (segments.length === 2 && segments[1] === 'upload' && method === 'POST') {
         const form = await request.formData().catch(() => null);
         if (!form) return fail('请求格式错误，需要 multipart/form-data');
@@ -535,14 +678,36 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const blob = file as File;
 
         const type = (blob.type || '').toLowerCase();
-        const ext = ALLOWED_IMAGE_TYPES[type];
-        if (!ext) return fail('仅支持 JPG / PNG / GIF / WebP / AVIF / SVG 格式', 415);
-        if (blob.size > MAX_UPLOAD_BYTES) {
-          return fail(`图片过大（${(blob.size / 1024 / 1024).toFixed(1)} MB），上限 8 MB`, 413);
+        const isVideo = type.startsWith('video/');
+        const ext = isVideo ? ALLOWED_VIDEO_TYPES[type] : ALLOWED_IMAGE_TYPES[type];
+
+        if (!ext) {
+          return fail(
+            isVideo
+              ? '暂不支持该视频格式，支持 MP4 / WebM / MOV / M4V / OGV'
+              : '仅支持 JPG / PNG / GIF / WebP / AVIF / SVG 格式',
+            415
+          );
+        }
+
+        const limit = isVideo ? MAX_VIDEO_BYTES : MAX_UPLOAD_BYTES;
+        if (blob.size > limit) {
+          return fail(
+            `文件过大（${(blob.size / 1024 / 1024).toFixed(1)} MB），上限 ${limit / 1024 / 1024} MB`,
+            413
+          );
         }
 
         const buf = await blob.arrayBuffer();
-        const key = buildObjectKey(ext);
+        // 校验文件头：MIME 可伪造，图片/视频魔数骗不了人
+        if (isVideo && !looksLikeVideo(buf, type)) {
+          return fail('文件内容不是有效的视频文件，请确认格式后再上传', 415);
+        }
+        if (!isVideo && !looksLikeImage(buf, type)) {
+          return fail('文件内容不是有效的图片文件，请确认格式后再上传', 415);
+        }
+        // 视频与图片分目录存放，便于后续按前缀做缓存策略与清理
+        const key = buildObjectKey(ext, isVideo ? 'videos' : 'uploads');
         const size = buf.byteLength;
 
         await env.IMAGES.put(key, buf, {
@@ -550,24 +715,54 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           customMetadata: { originalName: blob.name || key },
         });
 
-        const dims = readImageSize(buf, type);
-        const publicUrl = `/api/img/${key}`;
+        // 视频时长由前端读取 metadata 后随表单一并提交（服务端解析 moov atom 成本高且易错）
+        const durationRaw = Number(form.get('duration'));
+        const duration = Number.isFinite(durationRaw) && durationRaw > 0 ? Math.round(durationRaw) : 0;
+
+        const dims = isVideo ? { width: 0, height: 0 } : readImageSize(buf, type);
+        const publicUrl = isVideo ? `/api/video/${key}` : `/api/img/${key}`;
         const now = new Date().toISOString();
+
         await env.DB.prepare(
-          `INSERT INTO media (key, filename, content_type, size, width, height, url, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        ).bind(key, (blob.name || '').slice(0, 200), type, size, dims.width, dims.height, publicUrl, now).run();
+          `INSERT INTO media (key, filename, content_type, size, width, height, url, kind, duration, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(
+          key,
+          (blob.name || '').slice(0, 200),
+          type,
+          size,
+          dims.width,
+          dims.height,
+          publicUrl,
+          isVideo ? 'video' : 'image',
+          duration,
+          now
+        ).run();
 
         const row = await env.DB.prepare('SELECT * FROM media WHERE key = ?').bind(key).first<MediaRow>();
-        return json({ ok: true, media: row ? publicMedia(row) : { key, url: publicUrl, contentType: type, size, width: dims.width, height: dims.height } });
+        return json({
+          ok: true,
+          media: row
+            ? publicMedia(row)
+            : {
+              key,
+              url: publicUrl,
+              contentType: type,
+              size,
+              width: dims.width,
+              height: dims.height,
+              kind: isVideo ? 'video' : 'image',
+              duration,
+            },
+        });
       }
 
-      // DELETE /api/admin/media/:id —— 删除图片
+      // DELETE /api/admin/media/:id —— 删除媒体（图片或视频）
       if (segments.length === 3 && segments[1] === 'media' && method === 'DELETE') {
         const id = Number(segments[2]);
         if (!Number.isInteger(id)) return fail('无效的媒体 ID');
         const row = await env.DB.prepare('SELECT * FROM media WHERE id = ?').bind(id).first<MediaRow>();
-        if (!row) return fail('图片不存在', 404);
+        if (!row) return fail('文件不存在', 404);
         await env.IMAGES.delete(row.key).catch(() => {});
         await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
         return json({ ok: true });

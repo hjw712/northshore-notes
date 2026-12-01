@@ -80,17 +80,22 @@
           <button class="btn" id="media-back">← 返回文章列表</button>
         </div>
       </div>
-      <p class="admin-hint">上传的图片存放在 Cloudflare R2 对象存储中，可直接插入文章正文或设为封面。</p>
+      <p class="admin-hint">上传的图片与视频存放在 Cloudflare R2 对象存储中，可直接插入文章正文；图片还可设为封面。</p>
       <div id="media-drop" class="media-drop">
-        <input type="file" id="media-file" accept="image/*" multiple hidden>
+        <input type="file" id="media-file" accept="image/*,video/*" multiple hidden>
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" class="drop-icon">
           <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
           <path d="M3.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
         </svg>
-        <p><strong>把图片拖到这里</strong>，或<button type="button" class="link-btn" id="media-pick-file">选择文件</button></p>
-        <p class="drop-hint">支持 JPG / PNG / GIF / WebP / AVIF / SVG，单张不超过 8 MB</p>
+        <p><strong>把文件拖到这里</strong>，或<button type="button" class="link-btn" id="media-pick-file">选择文件</button></p>
+        <p class="drop-hint">图片：JPG / PNG / GIF / WebP / AVIF / SVG，单张 ≤ 8 MB　·　视频：MP4 / WebM / MOV / M4V / OGV，单个 ≤ 100 MB</p>
       </div>
       <p class="form-ok" id="media-message"></p>
+      <div class="media-filters" role="tablist" aria-label="媒体类型筛选">
+        <button type="button" class="media-filter is-active" data-media-filter="all">全部</button>
+        <button type="button" class="media-filter" data-media-filter="image">图片</button>
+        <button type="button" class="media-filter" data-media-filter="video">视频</button>
+      </div>
       <div id="media-grid" class="media-grid"></div>
     </section>
 
@@ -321,11 +326,15 @@
         </label>
         <label class="field">
           <span>正文（支持 Markdown）</span>
-          <textarea id="f-content" rows="18" class="editor-content" placeholder="## 小标题&#10;&#10;正文内容…"></textarea>
+          <textarea id="f-content" rows="18" class="editor-content" placeholder="## 小标题&#10;&#10;正文内容…&#10;&#10;!video[说明](视频地址)"></textarea>
         </label>
+        <p class="editor-hint">
+          插入视频：<code>!video[说明](视频地址)</code>　嵌入第三方视频：<code>!embed[说明](哔哩哔哩/YouTube 页面地址)</code>
+        </p>
         <div class="editor-actions">
           <button type="submit" class="btn btn-primary">保存文章</button>
           <button type="button" class="btn" id="content-insert-image">插入图片</button>
+          <button type="button" class="btn" id="content-insert-video">插入视频</button>
           <button type="button" class="btn btn-danger" id="delete-btn" style="display:none;">删除文章</button>
         </div>
         <p class="form-error" id="editor-error"></p>
@@ -338,11 +347,11 @@
     </footer>
   </div>
 
-  <!-- 图片选择器弹窗 -->
+  <!-- 媒体选择器弹窗 -->
   <div id="picker" class="picker" style="display:none;">
-    <div class="picker-panel" role="dialog" aria-modal="true" aria-label="选择图片">
+    <div class="picker-panel" role="dialog" aria-modal="true" aria-label="选择媒体">
       <div class="picker-head">
-        <h2>选择图片</h2>
+        <h2 id="picker-title">选择图片</h2>
         <div class="picker-head-actions">
           <input type="file" id="picker-upload" accept="image/*" hidden>
           <button type="button" class="btn btn-sm btn-primary" id="picker-upload-btn">上传新图片</button>

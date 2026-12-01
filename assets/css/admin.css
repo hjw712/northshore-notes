@@ -451,6 +451,38 @@
   margin-top: var(--sp-4);
 }
 
+/* 类型筛选：全部 / 图片 / 视频 */
+.media-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.media-filter {
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  cursor: pointer;
+  transition: color var(--dur) var(--ease), border-color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.media-filter:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.media-filter.is-active {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 550;
+}
+
 .media-item {
   margin: 0;
   border: 1px solid var(--border);
@@ -470,6 +502,48 @@
   aspect-ratio: 4 / 3;
   object-fit: contain;
   background: var(--surface-2);
+}
+
+/* 缩略图外框：图片与视频统一尺寸，角标绝对定位 */
+.media-thumb-box {
+  position: relative;
+  background: var(--surface-2);
+}
+
+.media-thumb-box img,
+.media-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  display: block;
+  background: var(--surface-2);
+}
+
+/* 视频缩略图取第一帧，等比裁切铺满 */
+.media-thumb {
+  object-fit: cover;
+}
+
+.media-badge {
+  position: absolute;
+  left: var(--sp-2);
+  top: var(--sp-2);
+  padding: 1px 7px;
+  font-size: 0.6875rem;
+  font-weight: 550;
+  line-height: 1.7;
+  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+}
+
+.media-badge.is-video {
+  color: var(--accent-contrast);
+  background: var(--accent);
+  border-color: transparent;
 }
 
 .media-item figcaption {
@@ -574,11 +648,18 @@
   transform: translateY(-2px);
 }
 
-.picker-item img {
+.picker-item img,
+.picker-thumb {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
   background: var(--surface-2);
+  display: block;
+}
+
+/* 选择器里的视频缩略图：等比铺满，首帧可见 */
+.picker-thumb {
+  object-fit: contain;
 }
 
 .picker-item span {

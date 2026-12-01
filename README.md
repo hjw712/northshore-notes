@@ -1,7 +1,7 @@
 # 北岸随笔
 
 基于 Cloudflare Pages + D1 + R2 的动态博客，含 Admin 后台、在线文章编辑、浏览量统计、
-图片上传媒体库，以及全站页面内容与外观的可视化配置。
+图片与视频上传媒体库，以及全站页面内容与外观的可视化配置。
 
 **线上地址**：https://northshore-notes.pages.dev
 **管理后台**：https://northshore-notes.pages.dev/admin
@@ -25,12 +25,12 @@ about.html                  关于页（正文由后台配置，Markdown）
 admin.html                  管理后台（文章 / 媒体库 / 站点设置）
 functions/api/[[path]].ts   API 路由（唯一后端入口）
 _redirects                  Pages 路由规则（旧静态文章路径 301 到规范地址）
-schema.sql                  D1 建表语句（含 cover_image / word_count / media）
+schema.sql                  D1 建表语句（含 cover_image / word_count / media / kind / duration）
 wrangler.toml               Pages 配置、D1 绑定、R2 绑定
 assets/css/style.css        前台样式（GitHub Primer 配色 + 12 色标签胶囊）
 assets/css/admin.css        后台样式（媒体库网格 / 图片选择器）
 assets/js/api.js            fetch 封装（含 multipart 上传）
-assets/js/md.js             轻量 Markdown 渲染器（标题锚点 / 图片 / 分隔线）
+assets/js/md.js             轻量 Markdown 渲染器（标题锚点 / 图片 / 视频 / 视频嵌入 / 分隔线）
 assets/js/theme.js          主题核心（三态切换 / 优先级裁决 / 跟随系统）
 assets/js/site.js           文章列表渲染、标签调色板、阅读进度
 assets/js/settings.js       设置加载与外观应用（CSS 变量 / Logo / favicon / 首屏图）
@@ -47,6 +47,7 @@ tools/make-cover.py         封面图生成脚本（纯 Python，无第三方依
 | GET | `/api/posts/:slug` | 文章详情（浏览量 +1） | 否 |
 | GET | `/api/settings` | 全站站点设置 + 分组元数据 | 否 |
 | GET | `/api/img/:key` | 从 R2 读取图片 | 否 |
+| GET | `/api/video/:key` | 从 R2 读取视频（支持 HTTP Range 分片） | 否 |
 | POST | `/api/auth/login` | 登录 | 否 |
 | POST | `/api/auth/logout` | 退出 | 否 |
 | GET | `/api/admin/check` | 会话检查 | 是 |
@@ -57,8 +58,8 @@ tools/make-cover.py         封面图生成脚本（纯 Python，无第三方依
 | GET | `/api/admin/settings` | 读取设置（含 overrides / defaults） | 是 |
 | PUT | `/api/admin/settings` | 保存设置（仅写入变更项） | 是 |
 | GET | `/api/admin/media` | 媒体库列表 | 是 |
-| POST | `/api/admin/upload` | 上传图片到 R2 | 是 |
-| DELETE | `/api/admin/media/:id` | 删除图片（R2 对象 + D1 记录） | 是 |
+| POST | `/api/admin/upload` | 上传图片 / 视频到 R2 | 是 |
+| DELETE | `/api/admin/media/:id` | 删除媒体（R2 对象 + D1 记录） | 是 |
 
 ## 当前部署配置
 
@@ -103,6 +104,12 @@ wrangler d1 execute northshore-db --remote \
   --command="ALTER TABLE posts ADD COLUMN cover_image TEXT NOT NULL DEFAULT ''"
 wrangler d1 execute northshore-db --remote \
   --command="ALTER TABLE posts ADD COLUMN word_count INTEGER NOT NULL DEFAULT 0"
+
+# 视频支持需要给 media 表补两列
+wrangler d1 execute northshore-db --remote \
+  --command="ALTER TABLE media ADD COLUMN kind TEXT NOT NULL DEFAULT 'image'"
+wrangler d1 execute northshore-db --remote \
+  --command="ALTER TABLE media ADD COLUMN duration INTEGER NOT NULL DEFAULT 0"
 ```
 
 > `wrangler.toml` 中的 `[[d1_databases]]` 与 `[[r2_buckets]]` 会被 Cloudflare Pages
@@ -156,22 +163,59 @@ python tools/make-cover.py out/hero.png   # 指定输出路径
 2. 点击「新建文章」，填写 slug（小写字母、数字、连字符）、标题、摘要、分类、标签、阅读时长。
 3. 可选：从「媒体库」选一张图作为封面。
 4. 正文支持 Markdown：`##` 标题、`**加粗**`、`` `代码` ``、`-` 列表、`> 引用`、`---` 分隔线、
-   `![说明](图片地址)` 图片、`[链接](地址)` 外链（自动新窗口打开）。
+   `![说明](图片地址)` 图片、`[链接](地址)` 外链（自动新窗口打开）、
+   `!video[说明](视频地址)` 视频、`!embed[说明](第三方视频页地址)` 视频嵌入。
 5. 选择「发布」或保存为草稿，点击保存。
 6. 文章页地址为 `https://northshore-notes.pages.dev/post.html?slug=<你的slug>`。
 
 字数由服务端按「中文按字、西文按词」统计，展示为「N 分钟读完 (大约 M 个字)」。
 
-### 上传图片
+### 上传图片与视频
 
-后台「媒体库」支持拖拽或点击上传：
+后台「媒体库」支持拖拽或点击上传，图片与视频共用一套上传入口：
 
-- 允许格式：JPG / PNG / GIF / WebP / AVIF / SVG
-- 单张上限 8 MB
-- 文件写入 R2 `uploads/YYYY/MM/<随机ID>.<ext>`，D1 `media` 表记录文件名、类型、大小、宽高
-- 图片通过 `/api/img/<key>` 提供，带 `immutable` 缓存头；SVG 额外下发 CSP 阻断脚本执行
+| 类型 | 允许格式 | 大小上限 | 存放路径 |
+|------|----------|----------|----------|
+| 图片 | JPG / PNG / GIF / WebP / AVIF / SVG | 8 MB | `uploads/YYYY/MM/<随机ID>.<ext>` |
+| 视频 | MP4 / WebM / MOV / M4V / OGV / AVI | 100 MB | `videos/YYYY/MM/<随机ID>.<ext>` |
 
-媒体库中的图片可直接「插入正文」（生成 `![alt](url)` Markdown）或「设为文章封面」。
+- 图片通过 `/api/img/<key>` 提供，带 `immutable` 缓存头；SVG 额外下发 CSP 阻断脚本执行。
+- 视频通过 `/api/video/<key>` 提供，**支持 HTTP Range**（返回 206 与 `Content-Range`），
+  浏览器因此可以拖动进度条、按需拉取分片，而不必一次性下载整个文件。
+- 上传时会校验文件头魔数：浏览器上报的 `Content-Type` 可以伪造，
+  魔数比对能挡住「HTML 伪装成图片」「文本伪装成视频」这类提交。
+- 媒体库提供「全部 / 图片 / 视频」筛选，视频项显示首帧缩略图与时长。
+- 媒体库中的文件可直接「插入正文」：图片生成 `![alt](url)`，视频生成 `!video[alt](url)`。
+- 图片还能设为文章封面（封面选择器只列出图片）。
+
+### 在文章里插入视频
+
+正文支持 Markdown，视频有三种写法：
+
+```markdown
+!video[说明文字](/api/video/videos/2026/12/xxxx.mp4)
+```
+
+显式声明视频，推荐使用。
+
+```markdown
+![说明文字](/api/video/videos/2026/12/xxxx.mp4)
+```
+
+地址以视频扩展名结尾（`.mp4` / `.webm` / `.mov` / `.m4v` / `.ogv` / `.ogg` / `.avi` / `.mkv` / `.flv`）时，
+自动按视频渲染，不必写 `!video`。
+
+```markdown
+!embed[说明文字](https://www.bilibili.com/video/BV1xx411c7mD)
+```
+
+嵌入第三方视频站。支持哔哩哔哩（含 `b23.tv` 短链）、YouTube（`youtube.com` / `youtu.be`）、
+Vimeo，地址会被转换成对应的播放器 iframe；未在白名单内的站点不会渲染 iframe。
+
+也可以直接在后台编辑器点「插入视频」按钮，从媒体库里挑选并插入。
+
+播放器统一 16:9 比例、撑满版心宽度，带原生播放控件（进度条、音量、全屏、倍速），
+移动端支持 `playsinline` 内联播放；说明文字显示在播放器下方的 `figcaption`。
 
 ### 修改页面内容与外观
 
@@ -263,7 +307,11 @@ git add . && git commit -m "更新文章或代码" && git push origin main
 - 会话使用 HMAC-SHA256 签名，密钥仅在服务端环境变量中。
 - Cookie 设置 `HttpOnly`、`Secure`、`SameSite=Lax`。
 - 管理接口全部校验会话，未授权返回 401。
-- 上传接口校验 MIME 白名单与 8 MB 上限；R2 对象键经过安全字符校验，阻断路径穿越。
+- 上传接口校验 MIME 白名单、文件头魔数与大小上限（图片 8 MB / 视频 100 MB）；
+  R2 对象键经过安全字符校验，阻断路径穿越。
 - SVG 响应附加 `Content-Security-Policy: default-src 'none'; sandbox`，阻断脚本执行。
+- Markdown 渲染前统一过滤 URL，只放行站内相对路径与 `http(s)`，
+  阻断 `javascript:` / `data:` 等可执行协议。
+- 第三方视频嵌入走白名单站点，只生成播放器 iframe，不透传原始地址。
 - 建议为 `/admin` 额外配置 Cloudflare Access 作为第二层保护。
 - 部署期间使用过的 GitHub Personal Access Token 与 Cloudflare API Token 应及时撤销轮换。

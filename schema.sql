@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS settings (
   updated_at TEXT NOT NULL
 );
 
--- 媒体库：记录上传到 R2 的图片，供后台管理与引用
+-- 媒体库：记录上传到 R2 的图片与视频，供后台管理与引用
 CREATE TABLE IF NOT EXISTS media (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   key          TEXT NOT NULL UNIQUE,
@@ -38,7 +38,10 @@ CREATE TABLE IF NOT EXISTS media (
   width        INTEGER NOT NULL DEFAULT 0,
   height       INTEGER NOT NULL DEFAULT 0,
   url          TEXT NOT NULL DEFAULT '',
+  kind         TEXT NOT NULL DEFAULT 'image',
+  duration     INTEGER NOT NULL DEFAULT 0,
   created_at   TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_media_created ON media(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_media_kind ON media(kind);
