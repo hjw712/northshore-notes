@@ -370,6 +370,27 @@
   margin-bottom: var(--sp-3);
 }
 
+/* 本机主题状态：站点设置只是默认主题，本机选择优先级更高 */
+.theme-local-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-top: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: 1px dashed var(--border);
+}
+
+.theme-local-state {
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
+.theme-local-state.is-user {
+  color: var(--accent);
+  font-weight: 550;
+}
+
 .settings-changed {
   font-size: 0.75rem;
   color: var(--text-tertiary);
