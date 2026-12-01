@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>管理后台 · 北岸随笔</title>
   <link rel="stylesheet" href="/assets/css/style.css">
+  <script>
+    // 首帧前确定主题，避免深色模式下的白屏闪烁。
+    (function () {
+      try {
+        var u = localStorage.getItem('nb-theme-user');
+        var d = localStorage.getItem('nb-theme-default');
+        var m = (u === 'light' || u === 'dark' || u === 'auto') ? u
+              : ((d === 'light' || d === 'dark' || d === 'auto') ? d : 'auto');
+        var e = m === 'auto'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : m;
+        var r = document.documentElement;
+        r.setAttribute('data-theme', e);
+        r.setAttribute('data-theme-mode', m);
+        r.style.colorScheme = e;
+      } catch (err) {}
+    })();
+  </script>
   <link rel="stylesheet" href="/assets/css/admin.css">
 </head>
 <body>
@@ -14,6 +32,11 @@
       <nav class="nav">
         <a href="/">查看站点</a>
         <a href="/admin.html" class="active">管理后台</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换主题">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
+        </button>
       </nav>
     </header>
 
@@ -212,6 +235,10 @@
               </select>
             </label>
           </div>
+          <div class="theme-local-row">
+            <span class="theme-local-state" id="theme-local-state">本机主题：跟随站点设置</span>
+            <button type="button" class="btn btn-sm" id="theme-local-clear" hidden>清除本机选择</button>
+          </div>
         </div>
 
         <div class="settings-group">
@@ -326,6 +353,8 @@
     </div>
   </div>
 
+  <script src="/assets/js/theme.js"></script>
+  <script>window.Theme.init();</script>
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/md.js"></script>
   <script src="/assets/js/site.js"></script>
