@@ -29,7 +29,10 @@ function inline(text) {
 }
 
 function renderMarkdown(md) {
-  const lines = String(md || '').split(/\r?\n/);
+  // 容错：把字面量 "\n"（反斜杠+n）还原为真实换行，
+  // 避免从外部粘贴的内容整篇挤成一行。
+  const source = String(md || '').replace(/\\n/g, '\n');
+  const lines = source.split(/\r?\n/);
   const html = [];
   let inCode = false;
   let codeBuf = [];
