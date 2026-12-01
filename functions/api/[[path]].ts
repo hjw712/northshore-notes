@@ -41,6 +41,7 @@ interface PostRow {
   published: number;
   views: number;
   cover_image: string;
+  word_count: number;
   created_at: string;
   updated_at: string;
 }
@@ -229,6 +230,7 @@ function publicPost(row: PostRow, withContent = false) {
     published: Boolean(row.published),
     views: row.views,
     coverImage: row.cover_image || '',
+    wordCount: row.word_count || 0,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -528,8 +530,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (exist) return fail('slug 已存在', 409);
         const now = new Date().toISOString();
         await env.DB.prepare(
-          `INSERT INTO posts (slug, title, excerpt, content, category, tags, read_time, published, views, cover_image, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
+          `INSERT INTO posts (slug, title, excerpt, content, category, tags, read_time, published, views, cover_image, word_count, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
         ).bind(
           slug,
           title,
@@ -540,6 +542,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           Number(b.readTime) || 5,
           b.published ? 1 : 0,
           String(b.coverImage || ''),
+          countWords(content),
           now,
           now
         ).run();
@@ -558,7 +561,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const dup = await env.DB.prepare('SELECT id FROM posts WHERE slug = ? AND id != ?').bind(slug, id).first();
         if (dup) return fail('slug 已被其他文章占用', 409);
         await env.DB.prepare(
-          `UPDATE posts SET slug=?, title=?, excerpt=?, content=?, category=?, tags=?, read_time=?, published=?, cover_image=?, updated_at=?
+          `UPDATE posts SET slug=?, title=?, excerpt=?, content=?, category=?, tags=?, read_time=?, published=?, cover_image=?, word_count=?, updated_at=?
            WHERE id=?`
         ).bind(
           slug,
@@ -570,6 +573,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           b.readTime !== undefined ? Number(b.readTime) || 5 : existing.read_time,
           b.published !== undefined ? (b.published ? 1 : 0) : existing.published,
           b.coverImage !== undefined ? String(b.coverImage) : (existing.cover_image || ''),
+          b.content !== undefined ? countWords(String(b.content)) : (existing.word_count || 0),
           new Date().toISOString(),
           id
         ).run();
