@@ -3,28 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>关于 · 北岸随笔</title>
+  <title data-setting="site_title">关于 · 北岸随笔</title>
+  <meta name="description" content="一个记录长期思考的地方。" data-setting-attr="content:about_desc">
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
   <div class="container">
     <header class="site-header">
-      <a class="brand" href="/">北岸随笔</a>
+      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
       <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/archive.html">归档</a>
-        <a href="/tags.html">标签</a>
-        <a class="active" href="/about.html">关于</a>
+        <a href="/" data-setting="nav_home">首页</a>
+        <a href="/archive.html" data-setting="nav_archive">归档</a>
+        <a href="/tags.html" data-setting="nav_tags">标签</a>
+        <a class="active" href="/about.html" data-setting="nav_about">关于</a>
       </nav>
     </header>
 
     <section class="page-head">
-      <h1>关于</h1>
-      <p>一个记录长期思考的地方。</p>
+      <h1 data-setting="about_title">关于</h1>
+      <p data-setting="about_desc">一个记录长期思考的地方。</p>
     </section>
 
     <main class="article">
-      <div class="article-body" style="padding-top:28px;">
+      <div class="article-body" data-setting-md="about_body" style="padding-top:28px;">
         <p>这里写技术、产品，也写一些暂时归不进任何类别的想法。更新不频繁，但每篇都经过重新阅读才发布。</p>
 
         <h2>写什么</h2>
@@ -39,9 +40,19 @@
     </main>
 
     <footer class="site-footer">
-      <span>© 2026 北岸随笔</span>
-      <span>由 Cloudflare Pages 提供托管</span>
+      <span data-setting="footer_left">© 2026 北岸随笔</span>
+      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
+
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/md.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/settings.js"></script>
+  <script>
+    (async function () {
+      await window.BlogSettings.load();
+    })();
+  </script>
 </body>
 </html>
