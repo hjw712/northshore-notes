@@ -93,4 +93,3 @@ if (arg === '--check') {
   console.log(`设置资源版本号为 ${stamp}\n`);
   stampAll(stamp, false);
 }
-{"path":"fce7f189232ac6349814f8910c52d3aa047e79f8","mode":"100644","type":"blob"}

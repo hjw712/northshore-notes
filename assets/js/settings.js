@@ -150,4 +150,3 @@
 
   window.BlogSettings = { load, apply, applyTheme };
 })();
-{"path":"7fa3a4e5d86aec2598754781257be1d2cceaad4b","mode":"100644","type":"blob"}

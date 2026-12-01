@@ -187,4 +187,3 @@
 
   window.Layout = { mount, applySocials, buildHeader, buildFooter, buildDrawer };
 })();
-{"path":"23d292b8cde0bfc4f20929d1efa61bcff7256700","mode":"100644","type":"blob"}

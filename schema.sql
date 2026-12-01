@@ -46,4 +46,3 @@ CREATE TABLE IF NOT EXISTS media (
 
 CREATE INDEX IF NOT EXISTS idx_media_created ON media(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_media_kind ON media(kind);
-{"path":"f9b050db831725a8666cf6b5c4a344db6ffc67b0","mode":"100644","type":"blob"}

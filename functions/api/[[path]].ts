@@ -725,7 +725,7 @@ ${items}
       const origin = new URL(request.url).origin;
       const staticPaths = ['/', '/archive', '/tags', '/about', '/search'];
       const urls = staticPaths.map((p) => `  <url><loc>${escapeXml(origin + p)}</loc><changefreq>weekly</changefreq></url>`)
-        .concat((results as { slug: string; updated_at: string }[]).map((r) => {
+        .concat((results as { slug: string; updated_at: string; created_at: string }[]).map((r) => {
           const loc = `${origin}/post.html?slug=${encodeURIComponent(r.slug)}`;
           return `  <url><loc>${escapeXml(loc)}</loc><lastmod>${new Date(r.updated_at || r.created_at).toISOString().slice(0, 10)}</lastmod></url>`;
         })).join('\n');
@@ -1031,4 +1031,3 @@ ${urls}
     return fail(`服务器错误：${message}`, 500);
   }
 };
-{"path":"f3a9ad4cc1403c8b4d138bab1797e2c3b6b317b1","mode":"100644","type":"blob"}

@@ -100,4 +100,3 @@
 
   window.TOC = { init, buildToc };
 })();
-{"path":"4bde3958ec7d7d860c6ec0d3453d02ad693f1a55","mode":"100644","type":"blob"}

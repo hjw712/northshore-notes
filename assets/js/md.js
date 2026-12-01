@@ -466,4 +466,3 @@ window.renderVideoInline = renderVideoInline;
 window.renderEmbed = renderEmbed;
 window.buildEmbedSrc = buildEmbedSrc;
 window.highlightCode = highlightCode;
-{"path":"f5d269694918e15f9598cfd565b073480b59316d","mode":"100644","type":"blob"}
