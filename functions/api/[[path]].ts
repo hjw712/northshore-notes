@@ -22,6 +22,52 @@ interface PostRow {
 const COOKIE_NAME = 'nb_session';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
+// 全站默认设置：所有页面的可编辑文案。
+// 存于 settings 表的记录覆盖此处的默认值；表中不存在的键回落至此。
+const DEFAULT_SETTINGS: Record<string, string> = {
+  site_name: '北岸随笔',
+  site_title: '北岸随笔 · 把思考写下来',
+  site_meta_description: '关于技术、产品与日常的长期记录。',
+  nav_home: '首页',
+  nav_archive: '归档',
+  nav_tags: '标签',
+  nav_about: '关于',
+  footer_left: '© 2026 北岸随笔',
+  footer_right: '由 Cloudflare Pages 提供托管',
+  home_eyebrow: 'TECH · LIFE · NOTES',
+  home_title: '把思考写下来，让时间给出答案',
+  home_desc: '关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。',
+  home_about_title: '关于',
+  home_about_text: '一个记录长期思考的地方。写给未来的自己，也写给恰好路过的人。',
+  home_tags_title: '标签',
+  home_archive_title: '归档',
+  archive_title: '归档',
+  archive_desc: '按时间排列的全部文章。',
+  tags_title: '标签',
+  tags_desc: '按主题浏览全部文章。',
+  about_title: '关于',
+  about_desc: '一个记录长期思考的地方。',
+  about_body: [
+    '这里写技术、产品，也写一些暂时归不进任何类别的想法。更新不频繁，但每篇都经过重新阅读才发布。',
+    '',
+    '## 写什么',
+    '',
+    '技术文章聚焦实际做过的项目，记录决定背后的理由和取舍，而不是复述文档。产品相关的文字关注成本、边界和适用条件。随笔部分则更随意一些，主要留给那些还没形成结论的思考。',
+    '',
+    '## 为什么不追热点',
+    '',
+    '热点信息的半衰期太短，写完往往就已经过时。我更愿意写那些半年后仍然成立的内容：一个架构选择的依据，一次迁移中踩过的坑，一个反复验证过的判断方法。',
+    '',
+    '## 联系方式',
+    '',
+    '如果你想讨论某篇文章，可以通过 GitHub 仓库提交 Issue。虽然不一定每条都会回复，但所有反馈都会读到。',
+  ].join('\n'),
+  post_back_text: '← 返回首页',
+};
+
+const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+
+
 function json(data: unknown, status = 200, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -118,6 +164,16 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   const segments = rest.split('/').filter(Boolean);
 
   try {
+    // GET /api/settings —— 全站设置（公开，供前台页面渲染）
+    if (segments.length === 1 && segments[0] === 'settings' && method === 'GET') {
+      const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
+      const merged: Record<string, string> = { ...DEFAULT_SETTINGS };
+      for (const row of results as { key: string; value: string }[]) {
+        if (Object.prototype.hasOwnProperty.call(merged, row.key)) merged[row.key] = row.value;
+      }
+      return json({ ok: true, settings: merged });
+    }
+
     // GET /api/posts —— 已发布文章列表
     if (segments.length === 1 && segments[0] === 'posts' && method === 'GET') {
       const { results } = await env.DB.prepare(
@@ -162,6 +218,42 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       // GET /api/admin/check
       if (segments.length === 2 && segments[1] === 'check' && method === 'GET') {
         return json({ ok: true });
+      }
+
+      // GET /api/admin/settings —— 读取设置（供后台表单填充）
+      if (segments.length === 2 && segments[1] === 'settings' && method === 'GET') {
+        const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
+        const merged: Record<string, string> = { ...DEFAULT_SETTINGS };
+        for (const row of results as { key: string; value: string }[]) {
+          if (Object.prototype.hasOwnProperty.call(merged, row.key)) merged[row.key] = row.value;
+        }
+        return json({ ok: true, settings: merged });
+      }
+
+      // PUT /api/admin/settings —— 保存设置
+      if (segments.length === 2 && segments[1] === 'settings' && method === 'PUT') {
+        const b = await request.json().catch(() => ({})) as { settings?: Record<string, unknown> };
+        const incoming = b.settings && typeof b.settings === 'object' ? b.settings : {};
+        const now = new Date().toISOString();
+        const statements: { sql: string; args: string[] }[] = [];
+        for (const key of SETTING_KEYS) {
+          if (!Object.prototype.hasOwnProperty.call(incoming, key)) continue;
+          const value = String(incoming[key] ?? '');
+          if (value.trim() === '') {
+            // 留空表示回落到默认值，删除该条覆盖记录
+            statements.push({ sql: 'DELETE FROM settings WHERE key = ?', args: [key] });
+          } else {
+            statements.push({
+              sql: 'INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ' +
+                'ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+              args: [key, value, now],
+            });
+          }
+        }
+        if (statements.length) {
+          await env.DB.batch(statements.map((s) => env.DB.prepare(s.sql).bind(...s.args)));
+        }
+        return json({ ok: true, updated: statements.length });
       }
 
       // GET /api/admin/posts —— 全部文章（含草稿）
