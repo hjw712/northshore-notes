@@ -19,6 +19,13 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE INDEX IF NOT EXISTS idx_posts_published ON posts(published, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_posts_slug ON posts(slug);
 
+-- 站点设置：全站所有页面的可编辑文案
+CREATE TABLE IF NOT EXISTS settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);
+
 -- 示例数据
 INSERT OR IGNORE INTO posts (slug, title, excerpt, content, category, tags, read_time, published, views, created_at, updated_at) VALUES
 ('cloudflare-pages',
