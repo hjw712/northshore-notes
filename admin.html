@@ -10,7 +10,7 @@
 <body>
   <div class="container">
     <header class="site-header">
-      <a class="brand" href="/">北岸随笔</a>
+      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
       <nav class="nav">
         <a href="/">查看站点</a>
         <a href="/admin.html" class="active">管理后台</a>
@@ -37,11 +37,117 @@
         <h1 class="admin-title">文章管理</h1>
         <div>
           <button class="btn btn-primary" id="new-btn">+ 新建文章</button>
+          <button class="btn" id="settings-btn">站点设置</button>
           <button class="btn" id="logout-btn">退出登录</button>
         </div>
       </div>
       <div id="admin-message" class="form-error"></div>
       <div id="post-table"></div>
+    </section>
+
+    <!-- 站点设置面板 -->
+    <section id="settings-view" class="admin-panel" style="display:none;">
+      <div class="admin-toolbar">
+        <h1 class="admin-title">站点设置</h1>
+        <div>
+          <button class="btn" id="settings-back">← 返回文章列表</button>
+          <button class="btn btn-primary" id="settings-save">保存设置</button>
+        </div>
+      </div>
+      <p class="admin-hint">此处修改的内容会应用到全站所有页面。字段留空表示使用系统默认值。</p>
+      <p class="form-ok" id="settings-message"></p>
+
+      <form id="settings-form">
+        <div class="settings-group">
+          <h2 class="settings-group-title">全站品牌</h2>
+          <label class="field"><span>站点名称</span>
+            <input data-setting-key="site_name" placeholder="北岸随笔"></label>
+          <label class="field"><span>浏览器标题</span>
+            <input data-setting-key="site_title" placeholder="北岸随笔 · 把思考写下来"></label>
+          <label class="field"><span>站点描述（SEO）</span>
+            <textarea data-setting-key="site_meta_description" rows="2" placeholder="关于技术、产品与日常的长期记录。"></textarea></label>
+          <label class="field"><span>页脚左侧</span>
+            <input data-setting-key="footer_left" placeholder="© 2026 北岸随笔"></label>
+          <label class="field"><span>页脚右侧</span>
+            <input data-setting-key="footer_right" placeholder="由 Cloudflare Pages 提供托管"></label>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">导航菜单</h2>
+          <div class="field-row">
+            <label class="field field-sm"><span>首页</span>
+              <input data-setting-key="nav_home" placeholder="首页"></label>
+            <label class="field field-sm"><span>归档</span>
+              <input data-setting-key="nav_archive" placeholder="归档"></label>
+            <label class="field field-sm"><span>标签</span>
+              <input data-setting-key="nav_tags" placeholder="标签"></label>
+            <label class="field field-sm"><span>关于</span>
+              <input data-setting-key="nav_about" placeholder="关于"></label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">首页首屏</h2>
+          <label class="field"><span>眉标</span>
+            <input data-setting-key="home_eyebrow" placeholder="TECH · LIFE · NOTES"></label>
+          <label class="field"><span>主标题</span>
+            <input data-setting-key="home_title" placeholder="把思考写下来，让时间给出答案"></label>
+          <label class="field"><span>副标题</span>
+            <textarea data-setting-key="home_desc" rows="2"></textarea></label>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">首页侧栏</h2>
+          <div class="field-row">
+            <label class="field field-sm"><span>「关于」标题</span>
+              <input data-setting-key="home_about_title" placeholder="关于"></label>
+            <label class="field field-sm"><span>「标签」标题</span>
+              <input data-setting-key="home_tags_title" placeholder="标签"></label>
+            <label class="field field-sm"><span>「归档」标题</span>
+              <input data-setting-key="home_archive_title" placeholder="归档"></label>
+          </div>
+          <label class="field"><span>「关于」正文</span>
+            <textarea data-setting-key="home_about_text" rows="3"></textarea></label>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">归档页</h2>
+          <div class="field-row">
+            <label class="field field-sm"><span>页面标题</span>
+              <input data-setting-key="archive_title" placeholder="归档"></label>
+            <label class="field field-sm"><span>页面副标题</span>
+              <input data-setting-key="archive_desc" placeholder="按时间排列的全部文章。"></label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">标签页</h2>
+          <div class="field-row">
+            <label class="field field-sm"><span>页面标题</span>
+              <input data-setting-key="tags_title" placeholder="标签"></label>
+            <label class="field field-sm"><span>页面副标题</span>
+              <input data-setting-key="tags_desc" placeholder="按主题浏览全部文章。"></label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">关于页</h2>
+          <div class="field-row">
+            <label class="field field-sm"><span>页面标题</span>
+              <input data-setting-key="about_title" placeholder="关于"></label>
+            <label class="field field-sm"><span>页面副标题</span>
+              <input data-setting-key="about_desc" placeholder="一个记录长期思考的地方。"></label>
+          </div>
+          <label class="field"><span>正文（支持 Markdown）</span>
+            <textarea data-setting-key="about_body" rows="12" class="editor-content"></textarea></label>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">文章页</h2>
+          <label class="field"><span>底部返回链接文案</span>
+            <input data-setting-key="post_back_text" placeholder="← 返回首页"></label>
+        </div>
+      </form>
     </section>
 
     <!-- 编辑面板 -->
@@ -78,7 +184,7 @@
     </section>
 
     <footer class="site-footer">
-      <span>© 2026 北岸随笔</span>
+      <span data-setting="footer_left">© 2026 北岸随笔</span>
       <span>管理后台</span>
     </footer>
   </div>
@@ -86,6 +192,7 @@
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/md.js"></script>
   <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/settings.js"></script>
   <script src="/assets/js/admin.js"></script>
 </body>
 </html>
