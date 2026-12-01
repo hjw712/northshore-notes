@@ -24,6 +24,7 @@ tags.html                   标签页（按标签分组）
 about.html                  关于页（正文由后台配置，Markdown）
 admin.html                  管理后台（文章 / 媒体库 / 站点设置）
 functions/api/[[path]].ts   API 路由（唯一后端入口）
+_redirects                  Pages 路由规则（旧静态文章路径 301 到规范地址）
 schema.sql                  D1 建表语句（含 cover_image / word_count / media）
 wrangler.toml               Pages 配置、D1 绑定、R2 绑定
 assets/css/style.css        前台样式（GitHub Primer 配色 + 12 色标签胶囊）
@@ -201,6 +202,11 @@ python tools/make-cover.py out/hero.png   # 指定输出路径
 
 每次公开访问文章详情接口 `/api/posts/:slug`，D1 中对应文章的 `views` 字段 +1。
 后台文章列表可查看每篇的浏览量。
+
+### 旧链接跳转
+
+站点早期使用 `/posts/<slug>` 作为静态文章路径，迁移到 D1 后统一为 `/post.html?slug=<slug>`。
+`_redirects` 文件中保留了 301 规则，旧链接会自动跳转到规范地址，避免重复内容影响收录。
 
 ### 修改密码
 
