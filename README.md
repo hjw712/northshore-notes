@@ -3,8 +3,12 @@
 基于 Cloudflare Pages + D1 + R2 的动态博客，含 Admin 后台、在线文章编辑、浏览量统计、
 图片与视频上传媒体库，以及全站页面内容与外观的可视化配置。
 
-**线上地址**：https://northshore-notes.pages.dev
-**管理后台**：https://northshore-notes.pages.dev/admin
+前台于 2026-12-01 完成整体重做：换成 **Swiss Modernism 2.0** 设计系统（严格 12 栏栅格、
+中性灰阶 + 单一蓝色强调、系统字体栈、非对称留白），并补齐了全文搜索、目录、相关推荐、
+RSS、站点地图、置顶、阅读进度、代码高亮与复制等博客应有的能力。
+
+**线上地址**：https://jianwen.qzz.io （备用域名 https://northshore-notes.pages.dev）
+**管理后台**：https://jianwen.qzz.io/admin
 
 ## 架构
 
@@ -13,27 +17,34 @@
 - **存储**：Cloudflare D1（SQLite）存文章 / 设置 / 媒体元数据；Cloudflare R2 存图片二进制。
 - **鉴权**：单一管理员密码，登录后签发 HMAC-SHA256 签名的 HttpOnly Cookie（有效期 7 天）。
 - **部署**：GitHub `main` 分支 → Cloudflare Pages Git 集成自动构建部署。
+- **页面骨架**：`assets/js/layout.js` 统一注入顶栏 / 移动抽屉 / 页脚，各页面只写 `<main>` 内容。
 
 ## 目录结构
 
 ```
-index.html                  首页（首屏 + 文章流 + 侧栏）
-post.html                   文章页（?slug=xxx，封面 + 正文 + 阅读进度）
-archive.html                归档页（按年分组）
-tags.html                   标签页（按标签分组）
+index.html                  首页（Hero + 精选区 + 最新文章 + 分类 + 侧栏）
+post.html                   文章页（?slug=xxx，三栏：目录 | 正文 | 分享，含上下篇与相关推荐）
+archive.html                归档页（年 → 月 两级时间线）
+tags.html                   标签页（标签云 + 点击筛选，支持 #标签 深链接）
+search.html                 搜索页（全文检索，关键词高亮，防抖 250ms）
 about.html                  关于页（正文由后台配置，Markdown）
+404.html                    404 页（返回首页 / 搜索 / 归档三个出口）
 admin.html                  管理后台（文章 / 媒体库 / 站点设置）
 functions/api/[[path]].ts   API 路由（唯一后端入口）
+_headers                    Pages 响应头（缓存策略 + 安全头）
 _redirects                  Pages 路由规则（旧静态文章路径 301 到规范地址）
-schema.sql                  D1 建表语句（含 cover_image / word_count / media / kind / duration）
+schema.sql                  D1 建表语句（含 cover_image / word_count / pinned / media / kind / duration）
 wrangler.toml               Pages 配置、D1 绑定、R2 绑定
-assets/css/style.css        前台样式（GitHub Primer 配色 + 12 色标签胶囊）
+assets/css/style.css        前台样式（Swiss Modernism 设计系统 + 12 色标签胶囊）
 assets/css/admin.css        后台样式（媒体库网格 / 图片选择器）
 assets/js/api.js            fetch 封装（含 multipart 上传）
-assets/js/md.js             轻量 Markdown 渲染器（标题锚点 / 图片 / 视频 / 视频嵌入 / 分隔线）
+assets/js/md.js             Markdown 渲染器（语法高亮 / 表格 / 代码块 / TOC / 图片 / 视频 / 嵌入）
 assets/js/theme.js          主题核心（三态切换 / 优先级裁决 / 跟随系统）
-assets/js/site.js           文章列表渲染、标签调色板、阅读进度
+assets/js/layout.js         页面骨架注入（顶栏 / 移动抽屉 / 页脚 / 社交链接）
+assets/js/site.js           前台渲染（文章行 / 首页分区 / 统计聚合 / 显示开关）
 assets/js/settings.js       设置加载与外观应用（CSS 变量 / Logo / favicon / 首屏图）
+assets/js/ui.js             交互层（抽屉焦点锁 / 返回顶部 / 代码复制 / 阅读进度 / 分享 / 快捷键）
+assets/js/toc.js            文章目录渲染与滚动高亮（IntersectionObserver）
 assets/js/admin.js          后台逻辑（登录 / 编辑器 / 媒体库 / 设置面板）
 assets/img/                 图片源文件（封面与示意图，运行时由 R2 提供）
 tools/make-cover.py         封面图生成脚本（纯 Python，无第三方依赖）
@@ -44,8 +55,12 @@ tools/bump-version.js       静态资源版本号一键维护（改 JS/CSS 后�
 
 | 方法 | 路径 | 说明 | 鉴权 |
 |------|------|------|------|
-| GET | `/api/posts` | 已发布文章列表 | 否 |
+| GET | `/api/posts` | 已发布文章列表（置顶优先） | 否 |
 | GET | `/api/posts/:slug` | 文章详情（浏览量 +1） | 否 |
+| GET | `/api/posts/related/:slug` | 相关推荐（共同标签 ×2 + 同分类 ×1 打分） | 否 |
+| GET | `/api/search?q=` | 全文搜索（标题 / 摘要 / 正文 / 分类 / 标签） | 否 |
+| GET | `/api/rss.xml` | RSS 2.0 订阅源 | 否 |
+| GET | `/api/sitemap.xml` | sitemap.xml 站点地图 | 否 |
 | GET | `/api/settings` | 全站站点设置 + 分组元数据 | 否 |
 | GET | `/api/img/:key` | 从 R2 读取图片 | 否 |
 | GET | `/api/video/:key` | 从 R2 读取视频（支持 HTTP Range 分片） | 否 |
@@ -111,6 +126,10 @@ wrangler d1 execute northshore-db --remote \
   --command="ALTER TABLE media ADD COLUMN kind TEXT NOT NULL DEFAULT 'image'"
 wrangler d1 execute northshore-db --remote \
   --command="ALTER TABLE media ADD COLUMN duration INTEGER NOT NULL DEFAULT 0"
+
+# 置顶文章（2026-12 重做新增）
+wrangler d1 execute northshore-db --remote \
+  --command="ALTER TABLE posts ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0"
 ```
 
 > `wrangler.toml` 中的 `[[d1_databases]]` 与 `[[r2_buckets]]` 会被 Cloudflare Pages
@@ -316,6 +335,45 @@ node tools/bump-version.js --check       # 只检查，不修改
 
 改完记得 `git add . && git commit -m "..." && git push origin main`。
 
+## 前台功能清单（2026-12-01 重做版）
+
+**设计系统**：Swiss Modernism 2.0 —— 严格 12 栏栅格、中性灰阶 + 单一蓝色强调色
+（`--accent: #2563eb`，深色模式 `#60a5fa`）、系统字体栈（不依赖 Google Fonts，国内访问更快）、
+非对称留白、克制装饰。设计参数：variance 7 / motion 5 / density 4。
+
+**页面与组件**
+
+| 能力 | 位置 |
+|------|------|
+| 首页 Hero + 统计 + 精选区 + 最新文章 + 分类网格 + 侧栏 | `index.html` |
+| 文章页三栏：目录 \| 正文 \| 分享侧栏 | `post.html` |
+| 自动目录 + 滚动联动高亮（IntersectionObserver） | `assets/js/toc.js` |
+| 阅读进度条 / 返回顶部 / 滚动显现动效 | `assets/js/ui.js` |
+| 移动端抽屉（焦点锁、Esc 关闭、滚动锁定、视口变宽自动关） | `assets/js/layout.js` + `ui.js` |
+| 上/下篇文章导航、相关推荐 | `post.html` + `/api/posts/related/:slug` |
+| 全文搜索（250ms 防抖、关键词高亮、`?q=` 深链接、`/` 快捷键聚焦） | `search.html` + `/api/search` |
+| RSS 订阅 / sitemap.xml | `/api/rss.xml`、`/api/sitemap.xml` |
+| 置顶文章（后台可勾选，首页进精选区） | `posts.pinned` |
+| 归档时间线（年 → 月两级） | `archive.html` |
+| 标签云 + 点击筛选 + `#标签` 深链接 | `tags.html` |
+| 404 页 | `404.html` |
+| 三态主题（浅色 / 深色 / 跟随系统）+ 站点默认主题 | `assets/js/theme.js` |
+
+**Markdown 渲染能力**（`assets/js/md.js`，零依赖零构建）
+
+- 语法高亮：js / ts / py / sh（含别名归一化），语言标注 + 一键复制
+- 表格渲染（对齐方式识别）、标题锚点（中文保留）、目录数据输出
+- 视频三种写法：`!video[说明](地址)` / `![说明](xxx.mp4)` 自动识别 / `!embed[说明](B站·YouTube·Vimeo)`
+- HTML 转义、`javascript:` / `data:` 协议拦截
+
+**可配置项**（后台「站点设置」）
+
+- 首页分区：精选区标题、最新文章标题、分类标题、订阅区标题与文案
+- 文章页：目录标题、相关文章标题、分享标题、返回文案
+- 显示开关：浏览量、阅读时长、目录、相关推荐、分享、代码复制、作者
+- 导航项：首页 / 归档 / 标签 / 搜索 / 关于
+- 社交链接：GitHub、邮件、微博、X（未配置的图标自动隐藏）
+
 ## 设计参考
 
 前台版式参考 [shakyshark.blogspot.com](https://shakyshark.blogspot.com/)、
@@ -324,8 +382,10 @@ node tools/bump-version.js --check       # 只检查，不修改
 - 单栏内容流 + 细横线分隔，条目之间靠留白分层
 - 元信息行：`日期 · 分类 · 阅读时长 · 浏览量`，配 14px 线性图标
 - 多色标签胶囊（12 组低饱和配色，按标签名散列稳定取色）
-- 条目右下角「阅读更多 →」入口
-- 正文用 GitHub Primer 配色，深浅两套均满足 4.5:1 对比度
+- 条目右下角「阅读全文 →」入口
+
+重做版在此基础上引入 12 栏栅格与三栏文章页，配色从 GitHub Primer 换成中性灰阶 + 单一强调色，
+正文排版改用系统字体栈（`-apple-system` / `PingFang SC` / `Microsoft YaHei`）。
 
 ## 安全说明
 
