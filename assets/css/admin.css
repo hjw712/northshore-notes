@@ -19,6 +19,7 @@
 .field-row { display: flex; gap: 12px; flex-wrap: wrap; }
 .field-sm { flex: 1 1 200px; }
 .field-xs { flex: 0 1 120px; }
+.field-nav { flex: 1 1 140px; }
 .checkbox-field { flex-direction: row; align-items: center; gap: 8px; }
 .checkbox-field input { width: auto; }
 
