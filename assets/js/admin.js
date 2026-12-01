@@ -473,6 +473,31 @@
     if (accentText && accentSwatch && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((accentText.value || '').trim())) {
       accentSwatch.value = accentText.value.trim();
     }
+
+    renderThemeLocalState();
+  }
+
+  /**
+   * 展示「本机主题」状态。
+   * 站点设置只是默认主题；访客在页面右上角切换过之后，本机选择优先级更高，
+   * 因此这里需要把状态显式暴露出来，并提供清除入口。
+   */
+  function renderThemeLocalState() {
+    const stateEl = $('theme-local-state');
+    const clearBtn = $('theme-local-clear');
+    if (!stateEl || !clearBtn || !window.Theme) return;
+
+    const userMode = window.Theme.readUserMode();
+    if (userMode) {
+      const label = window.Theme.MODE_LABELS[userMode] || userMode;
+      stateEl.textContent = '本机主题：' + label + '（优先于站点设置）';
+      stateEl.className = 'theme-local-state is-user';
+      clearBtn.hidden = false;
+    } else {
+      stateEl.textContent = '本机主题：跟随站点设置';
+      stateEl.className = 'theme-local-state';
+      clearBtn.hidden = true;
+    }
   }
 
   /** 只提交「与打开面板时不同」的项，避免把默认值写死进数据库 */
@@ -504,6 +529,14 @@
       input.value = settingsDefaults[key] || '';
       input.dispatchEvent(new Event('input'));
     }
+  });
+
+  // 清除本机的主题选择，回到「跟随站点设置」
+  $('theme-local-clear').addEventListener('click', () => {
+    if (!window.Theme) return;
+    window.Theme.clearUserMode();
+    renderThemeLocalState();
+    msg('settings-message', '已清除本机主题选择，现在跟随站点设置。');
   });
 
   $('settings-save').addEventListener('click', async () => {
