@@ -109,7 +109,7 @@ function parseSlugOrId(path: string): string {
 }
 
 export const onRequest: PagesFunction<Env> = async (context) => {
-  const { request, env, ctx, params } = context;
+  const { request, env, params } = context;
   const url = new URL(request.url);
   const method = request.method.toUpperCase();
 
@@ -132,10 +132,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       const row = await env.DB.prepare('SELECT * FROM posts WHERE slug = ? AND published = 1')
         .bind(slug).first<PostRow>();
       if (!row) return fail('文章不存在', 404);
-      ctx.waitUntil(
-        env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(row.id).run()
-      );
-      return json({ ok: true, post: publicPost(row, true) });
+      await env.DB.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').bind(row.id).run();
+      return json({ ok: true, post: publicPost({ ...row, views: row.views + 1 }, true) });
     }
 
     // POST /api/auth/login —— 管理员登录
