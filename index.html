@@ -27,11 +27,12 @@
       <div class="eyebrow" data-setting="home_eyebrow">TECH · LIFE · NOTES</div>
       <h1 data-setting="home_title">把思考写下来，让时间给出答案</h1>
       <p data-setting="home_desc">关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。</p>
+      <p class="hero-byline" id="hero-byline" hidden></p>
       <div class="hero-stats" id="hero-stats" hidden>
-        <div class="hero-stat"><b id="stat-posts">0</b><span>篇文章</span></div>
-        <div class="hero-stat"><b id="stat-views">0</b><span>次浏览</span></div>
-        <div class="hero-stat"><b id="stat-tags">0</b><span>个标签</span></div>
-        <div class="hero-stat"><b id="stat-years">0</b><span>年记录</span></div>
+        <span class="hero-stat"><b id="stat-posts">0</b> 篇文章</span>
+        <span class="hero-stat"><b id="stat-views">0</b> 次浏览</span>
+        <span class="hero-stat"><b id="stat-tags">0</b> 个标签</span>
+        <span class="hero-stat"><b id="stat-years">0</b> 年记录</span>
       </div>
     </section>
 
@@ -76,7 +77,12 @@
         renderPostList(document.getElementById('post-list'), posts);
         renderSidebar(posts);
 
-        // 首屏统计
+        // 首屏统计与署名
+        const byline = document.getElementById('hero-byline');
+        if (byline && settings && settings.home_author) {
+          byline.textContent = '作者：' + settings.home_author;
+          byline.hidden = false;
+        }
         const stats = document.getElementById('hero-stats');
         if (stats && posts.length) {
           const views = posts.reduce((sum, p) => sum + (p.views || 0), 0);
