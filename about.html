@@ -16,6 +16,10 @@
         <a href="/archive.html" data-setting="nav_archive">归档</a>
         <a href="/tags.html" data-setting="nav_tags">标签</a>
         <a class="active" href="/about.html" data-setting="nav_about">关于</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
       </nav>
     </header>
 
@@ -25,7 +29,7 @@
     </section>
 
     <main class="article">
-      <div class="article-body" data-setting-md="about_body" style="padding-top:28px;">
+      <div class="article-body" data-setting-md="about_body">
         <p>这里写技术、产品，也写一些暂时归不进任何类别的想法。更新不频繁，但每篇都经过重新阅读才发布。</p>
 
         <h2>写什么</h2>
@@ -50,8 +54,10 @@
   <script src="/assets/js/site.js"></script>
   <script src="/assets/js/settings.js"></script>
   <script>
+    window.initLocalTheme();
     (async function () {
       await window.BlogSettings.load();
+      window.initThemeToggle();
     })();
   </script>
 </body>
