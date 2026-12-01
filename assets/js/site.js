@@ -80,7 +80,7 @@ function renderPostList(container, posts) {
       ? `<div class="post-cover"><img src="${window.escapeHtml(featured.coverImage)}" alt="" loading="eager" decoding="async"></div>`
       : '';
     html += `
-      <article class="post-featured">
+      <article class="post-featured${cover ? '' : ' no-cover'}">
         ${cover}
         <div>
           <div class="post-meta">${buildMeta(featured, { flags })}</div>
