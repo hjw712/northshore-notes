@@ -6,6 +6,25 @@
   <title data-setting="site_title">文章 · 北岸随笔</title>
   <meta name="description" content="关于技术、产品与日常的长期记录。" data-setting-attr="content:site_meta_description">
   <link rel="stylesheet" href="/assets/css/style.css">
+  <script>
+    // 首帧前确定主题，避免深色模式下的白屏闪烁。
+    // 优先级与 assets/js/theme.js 一致：用户显式选择 > 站点默认（本地缓存） > 系统偏好。
+    (function () {
+      try {
+        var u = localStorage.getItem('nb-theme-user');
+        var d = localStorage.getItem('nb-theme-default');
+        var m = (u === 'light' || u === 'dark' || u === 'auto') ? u
+              : ((d === 'light' || d === 'dark' || d === 'auto') ? d : 'auto');
+        var e = m === 'auto'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : m;
+        var r = document.documentElement;
+        r.setAttribute('data-theme', e);
+        r.setAttribute('data-theme-mode', m);
+        r.style.colorScheme = e;
+      } catch (err) {}
+    })();
+  </script>
 </head>
 <body>
   <div class="reading-progress" id="reading-progress"></div>
@@ -20,6 +39,7 @@
         <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
         </button>
       </nav>
     </header>
@@ -34,15 +54,15 @@
     </footer>
   </div>
 
+  <script src="/assets/js/theme.js"></script>
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/md.js"></script>
   <script src="/assets/js/site.js"></script>
   <script src="/assets/js/settings.js"></script>
   <script>
-    window.initLocalTheme();
     (async function () {
       const settings = await window.BlogSettings.load();
-      window.initThemeToggle();
+      window.Theme.init();
       const siteName = (settings && settings.site_name) || '北岸随笔';
       const slug = new URLSearchParams(location.search).get('slug');
       const box = document.getElementById('article');
