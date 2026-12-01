@@ -31,7 +31,8 @@ assets/css/style.css        前台样式（GitHub Primer 配色 + 12 色标签�
 assets/css/admin.css        后台样式（媒体库网格 / 图片选择器）
 assets/js/api.js            fetch 封装（含 multipart 上传）
 assets/js/md.js             轻量 Markdown 渲染器（标题锚点 / 图片 / 分隔线）
-assets/js/site.js           文章列表渲染、标签调色板、主题切换、阅读进度
+assets/js/theme.js          主题核心（三态切换 / 优先级裁决 / 跟随系统）
+assets/js/site.js           文章列表渲染、标签调色板、阅读进度
 assets/js/settings.js       设置加载与外观应用（CSS 变量 / Logo / favicon / 首屏图）
 assets/js/admin.js          后台逻辑（登录 / 编辑器 / 媒体库 / 设置面板）
 assets/img/                 图片源文件（封面与示意图，运行时由 R2 提供）
@@ -191,12 +192,35 @@ python tools/make-cover.py out/hero.png   # 指定输出路径
 | 键 | 说明 |
 |----|------|
 | `accent_color` | 主色调，任意十六进制颜色，自动推导配套的浅色/深色变体 |
-| `theme_mode` | `light` / `dark` / `auto`（跟随系统），页面右上角也可手动切换 |
+| `theme_mode` | `light` / `dark` / `auto`（跟随系统），作为访客的**默认**主题 |
 | `logo_image` | 左上角站点 Logo 图片 |
 | `favicon_image` | 浏览器标签页图标 |
 | `hero_image` | 首页首屏背景图（浅色下以 14% 透明度叠加） |
 | `show_view_count` | 文章列表是否显示浏览量 |
 | `show_read_time` | 文章列表是否显示阅读时长 |
+
+### 主题切换
+
+右上角的主题按钮按 **浅色 → 深色 → 跟随系统** 循环，点击立即生效并记住选择。
+
+主题裁决由 `assets/js/theme.js` 统一负责，优先级固定为：
+
+```
+用户显式选择（localStorage） > 站点默认主题（localStorage 缓存） > 系统偏好
+```
+
+- **用户显式选择**：访客点过按钮后写入 `nb-theme-user`，刷新与跨页都保持。
+- **站点默认主题**：`/api/settings` 的 `theme_mode` 写入 `nb-theme-default`，仅在访客未做过选择时生效。
+- **系统偏好**：`theme_mode` 为 `auto` 时跟随 `prefers-color-scheme`，并在系统主题变化时实时响应。
+
+站点主题被管理员改动时，服务端会更新 `theme_stamp` 版本戳；前端发现戳变化即清除访客的旧选择，
+保证新的站点默认主题对所有访客立即生效。后台「外观主题」分组可查看本机当前状态并手动清除。
+
+实现要点：
+
+- 每个页面的 `<head>` 内有一段同步内联脚本，在 CSS 生效前就写入 `data-theme`，避免深色模式下的白屏闪烁。
+- 标签胶囊配色由 CSS 的 `[data-tag="n"]` 选择器驱动，切换主题时自动换色，无需重绘 DOM。
+- `data-theme` 表示实际生效的明暗，`data-theme-mode` 表示当前模式（`light`/`dark`/`auto`），后者驱动按钮图标。
 
 ### 浏览量
 
