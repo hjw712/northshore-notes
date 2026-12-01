@@ -364,7 +364,8 @@ a {
   margin-bottom: var(--sp-4);
   border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--surface-2);
+  /* 图片尚未解码时用主色调渐变占位，避免出现突兀的纯色块 */
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface-2));
   border: 1px solid var(--border);
   aspect-ratio: 21 / 9;
 }
@@ -738,7 +739,8 @@ a {
   border-radius: var(--radius-lg);
   margin-bottom: var(--sp-5);
   border: 1px solid var(--border);
-  background: var(--surface-2);
+  /* 与列表封面一致：用主色调渐变占位，等待图片解码 */
+  background: linear-gradient(135deg, var(--accent-soft), var(--surface-2));
 }
 
 .article-body {
