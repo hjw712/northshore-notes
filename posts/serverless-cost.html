@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>无服务器架构的成本边界 · 北岸随笔</title>
+  <meta name="description" content="按量付费并不总是更便宜。用三个真实场景拆解边缘计算的费用结构。">
+  <link rel="stylesheet" href="/assets/css/style.css">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <a class="brand" href="/">北岸随笔</a>
+      <nav class="nav">
+        <a href="/">首页</a>
+        <a href="/archive.html">归档</a>
+        <a href="/tags.html">标签</a>
+        <a href="/about.html">关于</a>
+      </nav>
+    </header>
+
+    <article class="article">
+      <div class="article-header">
+        <div class="post-meta">2026 年 10 月 30 日 · 产品 · 11 分钟阅读</div>
+        <h1>无服务器架构的成本边界</h1>
+        <div class="post-tags">#架构 #成本</div>
+      </div>
+
+      <div class="article-body">
+        <p>“按量付费”常被当成无服务器架构的天然优势：不用为闲置资源买单，流量增长时自动扩容。这个判断在低负载场景下成立，但随着规模变化，费用的构成会变得复杂。真正需要比较的不是单价，而是总成本曲线。</p>
+
+        <h2>场景一：低流量内容站点</h2>
+        <p>博客、文档站、作品集这类站点的共同特征是请求量小、内容变化少、读多写少。静态文件托管几乎是最优解：没有运行时费用，带宽成本可预测，维护负担接近零。在这个场景里，引入边缘函数的收益通常抵不上复杂度。</p>
+        <p>判断标准可以简化为一句话：如果响应内容对所有读者都相同，就不要在运行时生成它。</p>
+
+        <h2>场景二：中等规模的 API</h2>
+        <p>当服务需要按用户返回不同内容时，无服务器函数开始发挥作用。此时成本由三部分构成：调用次数、执行时长、出站流量。其中执行时长最容易被低估——一次函数在边缘运行 20 毫秒和 200 毫秒，在请求量上升后会产生显著差异。</p>
+        <p>优化的重点通常是减少冷启动和缩短网络往返，而不是减少代码行数。把数据放在离计算更近的位置，往往比优化函数本身更有效。</p>
+
+        <h2>场景三：持续高负载</h2>
+        <p>当负载稳定且持续，按量付费的单位成本可能超过预留资源。这是一个常被忽略的临界点：无服务器架构的优势在于应对波动，而不是承载恒定压力。对于每天 24 小时都在跑的任务，容器或虚拟机的成本模型通常更划算。</p>
+        <p>这并不意味着必须整体迁移。更常见的做法是混合：把波动部分放在边缘函数里，把稳定部分放在常驻服务上。</p>
+
+        <h2>被忽略的费用项</h2>
+        <ul>
+          <li><strong>出站流量。</strong>部分对象存储对下载单独计费，图片和视频站点尤其需要关注。</li>
+          <li><strong>跨区域访问。</strong>数据在不同区域之间流动时可能产生额外费用，架构设计阶段就要考虑数据 locality。</li>
+          <li><strong>可观测性。</strong>日志、指标和追踪在数据量大时本身就是一笔支出，且容易被遗漏在预算之外。</li>
+        </ul>
+
+        <h2>结论</h2>
+        <p>无服务器不是省钱方案，而是一种把固定成本转换为可变成本的架构选择。它在负载不确定、波峰明显、运维资源有限时最有价值。在负载稳定且可预测的场景下，传统托管仍然具备成本优势。判断是否采用的标准，应当是负载形态，而不是技术偏好。</p>
+      </div>
+
+      <p style="margin-top:32px;"><a class="back-link" href="/">← 返回首页</a></p>
+    </article>
+
+    <footer class="site-footer">
+      <span>© 2026 北岸随笔</span>
+      <span>由 Cloudflare Pages 提供托管</span>
+    </footer>
+  </div>
+</body>
+</html>
