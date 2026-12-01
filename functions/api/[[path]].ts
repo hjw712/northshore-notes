@@ -127,7 +127,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   // 文章页
   post_back_text: '← 返回首页',
   // —— 外观配置 ——
-  accent_color: '#92400E',      // 主色调
+  accent_color: '#2563eb',      // 主色调（GitHub Primer 蓝）
   theme_mode: 'light',          // light | dark | auto
   logo_image: '',               // 站点 Logo 图片 URL
   favicon_image: '',            // 站点图标 URL
@@ -142,7 +142,8 @@ const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
 const SETTING_GROUPS: { title: string; hint: string; keys: string[] }[] = [
   { title: '全站品牌', hint: '站点名称会出现在左上角与页脚。', keys: ['site_name', 'site_title', 'site_meta_description', 'author_name'] },
   { title: '导航菜单', hint: '留空表示回落到默认文字。', keys: ['nav_home', 'nav_archive', 'nav_tags', 'nav_about'] },
-  { title: '首页首屏', hint: '首屏的大标题与介绍文字。', keys: ['home_eyebrow', 'home_title', 'home_desc'] },
+  { title: '页脚', hint: '所有页面共用的页脚文案。', keys: ['footer_left', 'footer_right'] },
+  { title: '首页首屏', hint: '首屏的大标题与介绍文字。', keys: ['home_eyebrow', 'home_title', 'home_desc', 'home_author'] },
   { title: '首页侧栏', hint: '右侧三个小栏目。', keys: ['home_about_title', 'home_about_text', 'home_tags_title', 'home_archive_title'] },
   { title: '归档页', hint: '', keys: ['archive_title', 'archive_desc'] },
   { title: '标签页', hint: '', keys: ['tags_title', 'tags_desc'] },
@@ -219,13 +220,20 @@ function cookieHeader(token: string): string {
 }
 
 function publicPost(row: PostRow, withContent = false) {
+  let tags: string[] = [];
+  try {
+    const parsed = JSON.parse(row.tags || '[]');
+    if (Array.isArray(parsed)) tags = parsed.map((t) => String(t));
+  } catch {
+    tags = String(row.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+  }
   const base = {
     id: row.id,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
     category: row.category,
-    tags: JSON.parse(row.tags || '[]'),
+    tags,
     readTime: row.read_time,
     published: Boolean(row.published),
     views: row.views,
@@ -260,6 +268,17 @@ async function readSettings(env: Env): Promise<Record<string, string>> {
     if (Object.prototype.hasOwnProperty.call(merged, row.key)) merged[row.key] = row.value;
   }
   return merged;
+}
+
+/**
+ * 统计字数：中文按字、西文按词。
+ * 与前端 assets/js/site.js 的 countWords() 保持一致，用于「N 分钟读完 (大约 M 个字)」。
+ */
+function countWords(text: string): number {
+  const str = String(text || '');
+  const cjk = (str.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g) || []).length;
+  const latin = (str.replace(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g, ' ').match(/[A-Za-z0-9]+/g) || []).length;
+  return cjk + latin;
 }
 
 /**
