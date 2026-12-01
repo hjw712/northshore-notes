@@ -16,6 +16,10 @@
         <a class="active" href="/archive.html" data-setting="nav_archive">归档</a>
         <a href="/tags.html" data-setting="nav_tags">标签</a>
         <a href="/about.html" data-setting="nav_about">关于</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+        </button>
       </nav>
     </header>
 
@@ -39,8 +43,10 @@
   <script src="/assets/js/site.js"></script>
   <script src="/assets/js/settings.js"></script>
   <script>
+    window.initLocalTheme();
     (async function () {
       await window.BlogSettings.load();
+      window.initThemeToggle();
       const box = document.getElementById('archive-list');
       try {
         const { posts } = await BlogAPI.apiGet('/posts');
@@ -50,18 +56,37 @@
           (years[y] = years[y] || []).push(p);
         });
         const keys = Object.keys(years).sort((a, b) => Number(b) - Number(a));
-        box.innerHTML = keys.length ? keys.map((y) => `
-          <h2 class="group-title">${y} 年 · ${years[y].length} 篇</h2>
-          ${years[y].map((p) => `
-            <article class="post-item">
-              <div class="post-meta">${window.formatDate(p.createdAt)} · ${window.escapeHtml(p.category)}</div>
-              <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
-              <div class="post-tags">${p.views} 次浏览 · ${(p.tags || []).map((t) => '#' + window.escapeHtml(t)).join(' ')}</div>
-            </article>
-          `).join('')}
-        `).join('') : '<p class="post-excerpt">暂无文章。</p>';
+        if (!keys.length) {
+          box.innerHTML = '<div class="empty-state">暂无文章。</div>';
+          return;
+        }
+        box.innerHTML = keys.map((y) => `
+          <h2 class="group-title" id="y${y}">${y} 年<span>${years[y].length} 篇</span></h2>
+          ${years[y].map((p) => {
+            const cover = p.coverImage
+              ? `<div class="post-cover"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></div>`
+              : '';
+            return `
+              <article class="post-item">
+                <div>
+                  <div class="post-meta">
+                    <span class="meta-item">${window.ICONS.calendar}${window.escapeHtml(window.formatDateShort(p.createdAt))}</span>
+                    <span class="dot"></span>
+                    <span class="meta-item">${window.ICONS.folder}${window.escapeHtml(p.category)}</span>
+                    <span class="dot"></span>
+                    <span class="meta-item">${window.ICONS.eye}${p.views} 次浏览</span>
+                  </div>
+                  <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
+                  ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
+                  ${(p.tags || []).length ? `<div class="post-tags">${p.tags.map((t) => `<a class="tag" href="/tags.html#${encodeURIComponent(t)}">#${window.escapeHtml(t)}</a>`).join('')}</div>` : ''}
+                </div>
+                ${cover}
+              </article>
+            `;
+          }).join('')}
+        `).join('');
       } catch (e) {
-        box.innerHTML = '<p class="post-excerpt">加载失败：' + window.escapeHtml(e.message) + '</p>';
+        box.innerHTML = '<div class="empty-state">加载失败：' + window.escapeHtml(e.message) + '</div>';
       }
     })();
   </script>
