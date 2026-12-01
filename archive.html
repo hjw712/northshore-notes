@@ -28,7 +28,7 @@
       <p data-setting="archive_desc">按时间排列的全部文章。</p>
     </section>
 
-    <main id="archive-list">
+    <main class="post-feed" id="archive-list">
       <div class="loading">正在加载…</div>
     </main>
 
@@ -64,24 +64,28 @@
           <h2 class="group-title" id="y${y}">${y} 年<span>${years[y].length} 篇</span></h2>
           ${years[y].map((p) => {
             const cover = p.coverImage
-              ? `<div class="post-cover"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></div>`
+              ? `<a class="post-cover" href="${window.postHref(p)}"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></a>`
               : '';
             return `
-              <article class="post-item">
-                <div>
-                  <div class="post-meta">
-                    <span class="meta-item">${window.ICONS.calendar}${window.escapeHtml(window.formatDateShort(p.createdAt))}</span>
-                    <span class="dot"></span>
-                    <span class="meta-item">${window.ICONS.folder}${window.escapeHtml(p.category)}</span>
-                    <span class="dot"></span>
-                    <span class="meta-item">${window.ICONS.eye}${p.views} 次浏览</span>
-                  </div>
-                  <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
-                  ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
-                  ${(p.tags || []).length ? `<div class="post-tags">${p.tags.map((t) => `<a class="tag" href="/tags.html#${encodeURIComponent(t)}">#${window.escapeHtml(t)}</a>`).join('')}</div>` : ''}
-                </div>
+              <article class="post-entry">
                 ${cover}
+                <div class="post-meta">
+                  <span class="meta-item">${window.ICONS.calendar}${window.escapeHtml(window.formatDateShort(p.createdAt))}</span>
+                  <span class="meta-sep">·</span>
+                  <a class="meta-item" href="/tags.html#${encodeURIComponent(p.category)}">${window.ICONS.folder}${window.escapeHtml(p.category)}</a>
+                  <span class="meta-sep">·</span>
+                  <span class="meta-item meta-read">${window.ICONS.clock}${window.escapeHtml(window.readTimeLabel(p))}</span>
+                  <span class="meta-sep">·</span>
+                  <span class="meta-item">${window.ICONS.eye}${p.views} 次浏览</span>
+                </div>
+                <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
+                ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
+                <div class="post-foot">
+                  ${window.renderTags(p.tags)}
+                  <a class="read-more" href="${window.postHref(p)}">阅读更多</a>
+                </div>
               </article>
+              <hr class="post-sep">
             `;
           }).join('')}
         `).join('');
