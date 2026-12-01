@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>管理后台 · 北岸随笔</title>
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <div class="container">
+    <header class="site-header">
+      <a class="brand" href="/">北岸随笔</a>
+      <nav class="nav">
+        <a href="/">查看站点</a>
+        <a href="/admin.html" class="active">管理后台</a>
+      </nav>
+    </header>
+
+    <!-- 登录面板 -->
+    <section id="login-view" class="admin-panel">
+      <h1 class="admin-title">管理员登录</h1>
+      <p class="admin-hint">输入管理员密码以进入后台。</p>
+      <form id="login-form">
+        <label class="field">
+          <span>密码</span>
+          <input type="password" id="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn btn-primary">登录</button>
+        <p class="form-error" id="login-error"></p>
+      </form>
+    </section>
+
+    <!-- 管理面板 -->
+    <section id="admin-view" class="admin-panel" style="display:none;">
+      <div class="admin-toolbar">
+        <h1 class="admin-title">文章管理</h1>
+        <div>
+          <button class="btn btn-primary" id="new-btn">+ 新建文章</button>
+          <button class="btn" id="logout-btn">退出登录</button>
+        </div>
+      </div>
+      <div id="admin-message" class="form-error"></div>
+      <div id="post-table"></div>
+    </section>
+
+    <!-- 编辑面板 -->
+    <section id="editor-view" class="admin-panel" style="display:none;">
+      <div class="admin-toolbar">
+        <h1 class="admin-title" id="editor-title">编辑文章</h1>
+        <button class="btn" id="editor-back">← 返回列表</button>
+      </div>
+      <form id="editor-form">
+        <input type="hidden" id="f-id">
+        <div class="field-row">
+          <label class="field"><span>标题</span><input id="f-title" required></label>
+          <label class="field field-sm"><span>Slug（URL 标识）</span><input id="f-slug" required placeholder="my-post"></label>
+        </div>
+        <label class="field"><span>摘要</span><textarea id="f-excerpt" rows="2"></textarea></label>
+        <div class="field-row">
+          <label class="field field-sm"><span>分类</span><input id="f-category" placeholder="技术 / 随笔 / 产品"></label>
+          <label class="field field-sm"><span>标签（逗号分隔）</span><input id="f-tags" placeholder="技术, 架构"></label>
+          <label class="field field-xs"><span>阅读分钟</span><input id="f-readtime" type="number" min="1" value="5"></label>
+        </div>
+        <label class="field checkbox-field">
+          <input type="checkbox" id="f-published" checked><span>立即发布</span>
+        </label>
+        <label class="field">
+          <span>正文（支持 Markdown）</span>
+          <textarea id="f-content" rows="18" class="editor-content" placeholder="## 小标题&#10;&#10;正文内容…"></textarea>
+        </label>
+        <div class="editor-actions">
+          <button type="submit" class="btn btn-primary">保存文章</button>
+          <button type="button" class="btn btn-danger" id="delete-btn" style="display:none;">删除文章</button>
+        </div>
+        <p class="form-error" id="editor-error"></p>
+      </form>
+    </section>
+
+    <footer class="site-footer">
+      <span>© 2026 北岸随笔</span>
+      <span>管理后台</span>
+    </footer>
+  </div>
+
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/admin.js"></script>
+</body>
+</html>

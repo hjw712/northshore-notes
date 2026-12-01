@@ -1,0 +1,58 @@
+/* 北岸随笔 · 管理后台样式 */
+
+.admin-panel { padding: 40px 0 20px; max-width: 760px; }
+.admin-title { font-size: 24px; font-weight: 600; margin: 0 0 8px; }
+.admin-hint { font-size: 13px; color: var(--text-secondary); margin: 0 0 24px; }
+.admin-toolbar {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 16px; margin-bottom: 20px; flex-wrap: wrap;
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; flex: 1; }
+.field > span { font-size: 13px; color: var(--text-secondary); }
+.field input, .field textarea {
+  width: 100%; padding: 9px 11px; font: inherit; font-size: 14px;
+  border: 1px solid var(--border); border-radius: var(--border-radius-md);
+  background: var(--bg); color: var(--text); box-sizing: border-box;
+}
+.field input:focus, .field textarea:focus { outline: none; border-color: var(--accent); }
+.field-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.field-sm { flex: 1 1 200px; }
+.field-xs { flex: 0 1 120px; }
+.checkbox-field { flex-direction: row; align-items: center; gap: 8px; }
+.checkbox-field input { width: auto; }
+
+.btn {
+  padding: 8px 16px; font: inherit; font-size: 13px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--border-radius-md);
+  background: var(--bg); color: var(--text);
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { opacity: .9; color: #fff; }
+.btn-danger { color: #a32d2d; border-color: #e2b3b3; }
+.btn-danger:hover { color: #791f1f; border-color: #a32d2d; }
+.btn-sm { padding: 4px 12px; font-size: 12px; }
+
+.form-error { font-size: 13px; color: #a32d2d; min-height: 18px; }
+.form-ok { font-size: 13px; color: #0f6e56; min-height: 18px; }
+.loading { font-size: 13px; color: var(--text-tertiary); padding: 24px 0; }
+
+.post-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.post-table th, .post-table td {
+  text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border);
+}
+.post-table th { color: var(--text-secondary); font-weight: 500; }
+.post-table a { color: var(--text); text-decoration: none; }
+.post-table a:hover { color: var(--accent); }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+.badge-on { background: #e1f5ee; color: #0f6e56; }
+.badge-off { background: #f1efe8; color: #5f5e5a; }
+
+.editor-content { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; line-height: 1.6; }
+.editor-actions { display: flex; gap: 10px; margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .post-table th:nth-child(4), .post-table td:nth-child(4),
+  .post-table th:nth-child(5), .post-table td:nth-child(5) { display: none; }
+}

@@ -23,29 +23,8 @@
       <p>按时间排列的全部文章。</p>
     </section>
 
-    <main>
-      <h2 class="group-title">2026 年 · 3 篇</h2>
-      <article class="post-item">
-        <div class="post-meta">11 月 28 日 · 技术</div>
-        <h3 class="post-title"><a href="/posts/cloudflare-pages.html">把博客迁到边缘：一次 Cloudflare Pages 实践</a></h3>
-        <div class="post-tags">#Cloudflare #静态站点</div>
-      </article>
-      <article class="post-item">
-        <div class="post-meta">11 月 15 日 · 随笔</div>
-        <h3 class="post-title"><a href="/posts/slow-thinking.html">慢一点，把事情想清楚</a></h3>
-        <div class="post-tags">#思考</div>
-      </article>
-      <article class="post-item">
-        <div class="post-meta">10 月 30 日 · 产品</div>
-        <h3 class="post-title"><a href="/posts/serverless-cost.html">无服务器架构的成本边界</a></h3>
-        <div class="post-tags">#架构 #成本</div>
-      </article>
-
-      <h2 class="group-title">2025 年 · 27 篇</h2>
-      <p class="post-excerpt">早期文章正在整理中。</p>
-
-      <h2 class="group-title">2024 年 · 19 篇</h2>
-      <p class="post-excerpt">早期文章正在整理中。</p>
+    <main id="archive-list">
+      <div class="loading">正在加载…</div>
     </main>
 
     <footer class="site-footer">
@@ -53,5 +32,35 @@
       <span>由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
+
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/md.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script>
+    (async function () {
+      const box = document.getElementById('archive-list');
+      try {
+        const { posts } = await BlogAPI.apiGet('/posts');
+        const years = {};
+        posts.forEach((p) => {
+          const y = new Date(p.createdAt).getFullYear();
+          (years[y] = years[y] || []).push(p);
+        });
+        const keys = Object.keys(years).sort((a, b) => Number(b) - Number(a));
+        box.innerHTML = keys.length ? keys.map((y) => `
+          <h2 class="group-title">${y} 年 · ${years[y].length} 篇</h2>
+          ${years[y].map((p) => `
+            <article class="post-item">
+              <div class="post-meta">${window.formatDate(p.createdAt)} · ${window.escapeHtml(p.category)}</div>
+              <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
+              <div class="post-tags">${p.views} 次浏览 · ${(p.tags || []).map((t) => '#' + window.escapeHtml(t)).join(' ')}</div>
+            </article>
+          `).join('')}
+        `).join('') : '<p class="post-excerpt">暂无文章。</p>';
+      } catch (e) {
+        box.innerHTML = '<p class="post-excerpt">加载失败：' + window.escapeHtml(e.message) + '</p>';
+      }
+    })();
+  </script>
 </body>
 </html>

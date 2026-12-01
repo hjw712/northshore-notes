@@ -1,0 +1,15 @@
+name = "northshore-notes"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "northshore-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+# 部署前请在 Cloudflare 控制台将以下两项改为真正的敏感值，
+# 切勿把真实密码或密钥提交到 Git 仓库。
+ADMIN_PASSWORD = "REPLACE_WITH_ADMIN_PASSWORD"
+SESSION_SECRET = "REPLACE_WITH_RANDOM_SECRET_AT_LEAST_32_CHARS"

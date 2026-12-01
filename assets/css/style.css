@@ -116,6 +116,7 @@ body {
 .page-head h1 { font-size: 26px; font-weight: 600; margin: 0 0 8px; }
 .page-head p { color: var(--text-secondary); font-size: 14px; margin: 0; }
 .group-title { font-size: 18px; font-weight: 600; margin: 36px 0 14px; }
+.loading { font-size: 13px; color: var(--text-tertiary); padding: 24px 0; }
 
 @media (max-width: 720px) {
   .layout { grid-template-columns: 1fr; gap: 32px; }

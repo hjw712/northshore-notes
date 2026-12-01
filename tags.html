@@ -23,36 +23,8 @@
       <p>按主题浏览全部文章。</p>
     </section>
 
-    <main>
-      <h2 class="group-title">技术</h2>
-      <article class="post-item">
-        <div class="post-meta">2026 年 11 月 28 日</div>
-        <h3 class="post-title"><a href="/posts/cloudflare-pages.html">把博客迁到边缘：一次 Cloudflare Pages 实践</a></h3>
-      </article>
-
-      <h2 class="group-title">随笔</h2>
-      <article class="post-item">
-        <div class="post-meta">2026 年 11 月 15 日</div>
-        <h3 class="post-title"><a href="/posts/slow-thinking.html">慢一点，把事情想清楚</a></h3>
-      </article>
-
-      <h2 class="group-title">产品</h2>
-      <article class="post-item">
-        <div class="post-meta">2026 年 10 月 30 日</div>
-        <h3 class="post-title"><a href="/posts/serverless-cost.html">无服务器架构的成本边界</a></h3>
-      </article>
-
-      <h2 class="group-title">架构</h2>
-      <article class="post-item">
-        <div class="post-meta">2026 年 10 月 30 日</div>
-        <h3 class="post-title"><a href="/posts/serverless-cost.html">无服务器架构的成本边界</a></h3>
-      </article>
-
-      <h2 class="group-title">Cloudflare</h2>
-      <article class="post-item">
-        <div class="post-meta">2026 年 11 月 28 日</div>
-        <h3 class="post-title"><a href="/posts/cloudflare-pages.html">把博客迁到边缘：一次 Cloudflare Pages 实践</a></h3>
-      </article>
+    <main id="tag-list">
+      <div class="loading">正在加载…</div>
     </main>
 
     <footer class="site-footer">
@@ -60,5 +32,31 @@
       <span>由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
+
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/md.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script>
+    (async function () {
+      const box = document.getElementById('tag-list');
+      try {
+        const { posts } = await BlogAPI.apiGet('/posts');
+        const map = {};
+        posts.forEach((p) => (p.tags || []).forEach((t) => (map[t] = map[t] || []).push(p)));
+        const keys = Object.keys(map).sort((a, b) => map[b].length - map[a].length);
+        box.innerHTML = keys.length ? keys.map((t) => `
+          <h2 class="group-title">${window.escapeHtml(t)}</h2>
+          ${map[t].map((p) => `
+            <article class="post-item">
+              <div class="post-meta">${window.formatDate(p.createdAt)}</div>
+              <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
+            </article>
+          `).join('')}
+        `).join('') : '<p class="post-excerpt">暂无标签。</p>';
+      } catch (e) {
+        box.innerHTML = '<p class="post-excerpt">加载失败：' + window.escapeHtml(e.message) + '</p>';
+      }
+    })();
+  </script>
 </body>
 </html>

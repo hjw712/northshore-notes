@@ -26,27 +26,8 @@
     </section>
 
     <div class="layout">
-      <main>
-        <article class="post-item">
-          <div class="post-meta">2026 年 11 月 28 日 · 技术</div>
-          <h2 class="post-title"><a href="/posts/cloudflare-pages.html">把博客迁到边缘：一次 Cloudflare Pages 实践</a></h2>
-          <p class="post-excerpt">从 DNS 接入到自动构建，记录一次完整的静态站迁移过程，以及其中几个值得注意的取舍。</p>
-          <div class="post-tags">8 分钟阅读 · #Cloudflare #静态站点</div>
-        </article>
-
-        <article class="post-item">
-          <div class="post-meta">2026 年 11 月 15 日 · 随笔</div>
-          <h2 class="post-title"><a href="/posts/slow-thinking.html">慢一点，把事情想清楚</a></h2>
-          <p class="post-excerpt">当工具足够快，瓶颈就从执行转移到了判断。这是最近半年工作方式的一点总结。</p>
-          <div class="post-tags">5 分钟阅读 · #思考</div>
-        </article>
-
-        <article class="post-item">
-          <div class="post-meta">2026 年 10 月 30 日 · 产品</div>
-          <h2 class="post-title"><a href="/posts/serverless-cost.html">无服务器架构的成本边界</a></h2>
-          <p class="post-excerpt">按量付费并不总是更便宜。用三个真实场景拆解边缘计算的费用结构与适用条件。</p>
-          <div class="post-tags">11 分钟阅读 · #架构 #成本</div>
-        </article>
+      <main id="post-list">
+        <div class="loading">正在加载文章…</div>
       </main>
 
       <aside class="sidebar">
@@ -56,21 +37,11 @@
         </div>
         <div class="widget">
           <h3 class="widget-title">标签</h3>
-          <div class="tag-cloud">
-            <a class="tag" href="/tags.html">技术</a>
-            <a class="tag" href="/tags.html">随笔</a>
-            <a class="tag" href="/tags.html">产品</a>
-            <a class="tag" href="/tags.html">架构</a>
-            <a class="tag" href="/tags.html">Cloudflare</a>
-          </div>
+          <div class="tag-cloud" id="side-tags"></div>
         </div>
         <div class="widget">
           <h3 class="widget-title">归档</h3>
-          <div class="archive-list">
-            <a href="/archive.html">2026 年 · 3 篇</a><br>
-            <a href="/archive.html">2025 年 · 27 篇</a><br>
-            <a href="/archive.html">2024 年 · 19 篇</a>
-          </div>
+          <div class="archive-list" id="side-archive"></div>
         </div>
       </aside>
     </div>
@@ -80,5 +51,21 @@
       <span>由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
+
+  <script src="/assets/js/api.js"></script>
+  <script src="/assets/js/md.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script>
+    (async function () {
+      try {
+        const { posts } = await BlogAPI.apiGet('/posts');
+        renderPostList(document.getElementById('post-list'), posts);
+        renderSidebar(posts);
+      } catch (e) {
+        document.getElementById('post-list').innerHTML =
+          '<p class="post-excerpt">文章加载失败：' + window.escapeHtml(e.message) + '</p>';
+      }
+    })();
+  </script>
 </body>
 </html>

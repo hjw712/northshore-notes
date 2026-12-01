@@ -1,0 +1,77 @@
+// 轻量 Markdown 渲染器（无外部依赖）
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function inline(text) {
+  let out = escapeHtml(text);
+  out = out.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+  out = out.replace(/\*\*([^*]+)\*\*/g, (_, s) => `<strong>${s}</strong>`);
+  out = out.replace(/\*([^*]+)\*/g, (_, s) => `<em>${s}</em>`);
+  out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
+    const safe = /^(https?:\/\/|\/)/.test(href) ? href : '#';
+    return `<a href="${safe}" rel="noopener">${label}</a>`;
+  });
+  return out;
+}
+
+function renderMarkdown(md) {
+  const lines = String(md || '').split(/\r?\n/);
+  const html = [];
+  let inCode = false;
+  let codeBuf = [];
+  let listType = null;
+
+  const closeList = () => {
+    if (listType) { html.push(`</${listType}>`); listType = null; }
+  };
+
+  for (const line of lines) {
+    if (/^```/.test(line)) {
+      if (inCode) {
+        html.push(`<pre><code>${escapeHtml(codeBuf.join('\n'))}</code></pre>`);
+        codeBuf = [];
+        inCode = false;
+      } else {
+        closeList();
+        inCode = true;
+      }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      closeList();
+      const level = Math.min(h[1].length + 1, 6);
+      html.push(`<h${level}>${inline(h[2])}</h${level}>`);
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      closeList();
+      html.push(`<blockquote><p>${inline(line.replace(/^\s*>\s?/, ''))}</p></blockquote>`);
+      continue;
+    }
+    const ul = line.match(/^\s*[-*]\s+(.*)$/);
+    const ol = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (ul || ol) {
+      const type = ul ? 'ul' : 'ol';
+      if (listType !== type) { closeList(); html.push(`<${type}>`); listType = type; }
+      html.push(`<li>${inline((ul || ol)[1])}</li>`);
+      continue;
+    }
+    if (/^\s*$/.test(line)) { closeList(); continue; }
+    closeList();
+    html.push(`<p>${inline(line)}</p>`);
+  }
+  if (inCode && codeBuf.length) html.push(`<pre><code>${escapeHtml(codeBuf.join('\n'))}</code></pre>`);
+  closeList();
+  return html.join('\n');
+}
+
+window.renderMarkdown = renderMarkdown;
+window.escapeHtml = escapeHtml;
