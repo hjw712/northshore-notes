@@ -37,9 +37,11 @@
     }
 
     // 2. 主题模式：交给 theme.js 统一裁决。
-    //    站点设置只是「默认主题」，不会覆盖用户已做的显式选择。
+    //    站点设置只是「默认主题」，不会覆盖用户已做的显式选择；
+    //    但当管理员改了站点主题（theme_stamp 变化）时，会重置本机选择，
+    //    让新的默认主题对所有访客立即生效。
     if (window.Theme) {
-      window.Theme.setSiteDefault(settings.theme_mode);
+      window.Theme.setSiteDefault(settings.theme_mode, settings.theme_stamp);
     }
 
     // 3. 首屏背景图
