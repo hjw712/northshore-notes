@@ -288,6 +288,32 @@ function countWords(text: string): number {
 function readImageSize(buf: ArrayBuffer, type: string): { width: number; height: number } {
   const view = new DataView(buf);
   try {
+    // SVG: 从 width/height 属性或 viewBox 推断尺寸
+    if (type === 'image/svg+xml') {
+      const head = new TextDecoder('utf-8', { fatal: false })
+        .decode(new Uint8Array(buf).slice(0, 4096));
+      const svgTag = head.match(/<svg\b[^>]*>/i);
+      if (svgTag) {
+        const tag = svgTag[0];
+        const num = (re: RegExp) => {
+          const m = tag.match(re);
+          if (!m) return 0;
+          const v = parseFloat(m[1]);
+          return Number.isFinite(v) ? Math.round(v) : 0;
+        };
+        let w = num(/\bwidth\s*=\s*["']\s*([\d.]+)/i);
+        let h = num(/\bheight\s*=\s*["']\s*([\d.]+)/i);
+        if (!w || !h) {
+          const vb = tag.match(/\bviewBox\s*=\s*["']\s*([-\d.]+)[,\s]+([-\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+          if (vb) {
+            if (!w) w = Math.round(parseFloat(vb[3]));
+            if (!h) h = Math.round(parseFloat(vb[4]));
+          }
+        }
+        return { width: w, height: h };
+      }
+      return { width: 0, height: 0 };
+    }
     // PNG: 8 字节签名 + IHDR
     if (type === 'image/png' && view.byteLength > 24) {
       return { width: view.getUint32(16), height: view.getUint32(20) };
