@@ -241,15 +241,25 @@ a {
   height: 17px;
 }
 
-.theme-toggle .icon-moon {
+/* 按钮图标反映当前模式（light / dark / auto），由 theme.js 写入 data-theme-mode */
+.theme-toggle .icon-moon,
+.theme-toggle .icon-auto {
   display: none;
 }
 
-[data-theme="dark"] .theme-toggle .icon-sun {
+[data-theme-mode="dark"] .theme-toggle .icon-sun {
   display: none;
 }
 
-[data-theme="dark"] .theme-toggle .icon-moon {
+[data-theme-mode="dark"] .theme-toggle .icon-moon {
+  display: block;
+}
+
+[data-theme-mode="auto"] .theme-toggle .icon-sun {
+  display: none;
+}
+
+[data-theme-mode="auto"] .theme-toggle .icon-auto {
   display: block;
 }
 
@@ -458,7 +468,7 @@ a {
   gap: 6px;
 }
 
-/* 多色标签胶囊：色相由标签名散列得出 */
+/* 多色标签胶囊：色相由标签名散列得出（见 site.js 的 tagIndex） */
 .tag {
   display: inline-flex;
   align-items: center;
@@ -470,6 +480,34 @@ a {
   border: 1px solid transparent;
   transition: filter var(--dur) var(--ease), transform var(--dur) var(--ease);
 }
+
+/* 12 组低饱和色相，浅色与深色各一套前景/背景。
+   用 data-tag 属性选择器而非 JS 内联样式，切换主题时自动换色。 */
+.tag[data-tag="0"] { background: #ddf4ff; color: #0969da; }
+.tag[data-tag="1"] { background: #dafbe1; color: #1a7f37; }
+.tag[data-tag="2"] { background: #fff8c5; color: #9a6700; }
+.tag[data-tag="3"] { background: #ffebe9; color: #cf222e; }
+.tag[data-tag="4"] { background: #fbefff; color: #8250df; }
+.tag[data-tag="5"] { background: #fff0e8; color: #bc4c00; }
+.tag[data-tag="6"] { background: #eaeef2; color: #57606a; }
+.tag[data-tag="7"] { background: #e7f6ef; color: #0f766e; }
+.tag[data-tag="8"] { background: #f6e9ff; color: #a475e9; }
+.tag[data-tag="9"] { background: #e8f4f8; color: #0e7490; }
+.tag[data-tag="10"] { background: #fdeef2; color: #b6234f; }
+.tag[data-tag="11"] { background: #f2f0e6; color: #7a6a2f; }
+
+[data-theme="dark"] .tag[data-tag="0"] { background: #121d2f; color: #79c0ff; }
+[data-theme="dark"] .tag[data-tag="1"] { background: #12261a; color: #56d364; }
+[data-theme="dark"] .tag[data-tag="2"] { background: #272115; color: #e3b341; }
+[data-theme="dark"] .tag[data-tag="3"] { background: #2b1618; color: #ff7b72; }
+[data-theme="dark"] .tag[data-tag="4"] { background: #251a33; color: #d2a8ff; }
+[data-theme="dark"] .tag[data-tag="5"] { background: #2b1a12; color: #ffa657; }
+[data-theme="dark"] .tag[data-tag="6"] { background: #1c2128; color: #8b949e; }
+[data-theme="dark"] .tag[data-tag="7"] { background: #10201e; color: #56d4c0; }
+[data-theme="dark"] .tag[data-tag="8"] { background: #241a2f; color: #c297ff; }
+[data-theme="dark"] .tag[data-tag="9"] { background: #0f1f24; color: #67d1e8; }
+[data-theme="dark"] .tag[data-tag="10"] { background: #2a1219; color: #ff8fa8; }
+[data-theme="dark"] .tag[data-tag="11"] { background: #222017; color: #c9bd7d; }
 
 .tag:hover {
   filter: brightness(0.94);
