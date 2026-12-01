@@ -131,6 +131,34 @@ function renderTags(tags, withCount) {
     .join('')}</div>`;
 }
 
+/* ---------- 单篇文章条目（首页 / 归档 / 标签共用） ---------- */
+
+// opts: { showCover, titleTag, flags }
+function renderPostEntry(p, opts) {
+  const o = opts || {};
+  const showCover = o.showCover !== false;
+  const titleTag = o.titleTag || 'h2';
+  const flags = o.flags || getDisplayFlags();
+
+  const cover = (showCover && p.coverImage)
+    ? `<a class="post-cover" href="${postHref(p)}"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></a>`
+    : '';
+
+  return `
+    <article class="post-entry">
+      ${cover}
+      <div class="post-meta">${buildMeta(p, { flags })}</div>
+      <${titleTag} class="post-title"><a href="${postHref(p)}">${window.escapeHtml(p.title)}</a></${titleTag}>
+      ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
+      <div class="post-foot">
+        ${renderTags(p.tags)}
+        <a class="read-more" href="${postHref(p)}">阅读更多</a>
+      </div>
+    </article>
+    <hr class="post-sep">
+  `;
+}
+
 /* ---------- 文章列表：单栏内容流 ---------- */
 
 function renderPostList(container, posts) {
@@ -139,25 +167,7 @@ function renderPostList(container, posts) {
     return;
   }
   const flags = getDisplayFlags();
-
-  container.innerHTML = posts.map((p) => {
-    const cover = p.coverImage
-      ? `<a class="post-cover" href="${postHref(p)}"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></a>`
-      : '';
-    return `
-      <article class="post-entry">
-        ${cover}
-        <div class="post-meta">${buildMeta(p, { flags })}</div>
-        <h2 class="post-title"><a href="${postHref(p)}">${window.escapeHtml(p.title)}</a></h2>
-        ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
-        <div class="post-foot">
-          ${renderTags(p.tags)}
-          <a class="read-more" href="${postHref(p)}">阅读更多</a>
-        </div>
-      </article>
-      <hr class="post-sep">
-    `;
-  }).join('');
+  container.innerHTML = posts.map((p) => renderPostEntry(p, { flags, titleTag: 'h2' })).join('');
 }
 
 /* ---------- 侧栏 ---------- */
@@ -251,6 +261,7 @@ function initImageFallback() {
 }
 
 window.renderPostList = renderPostList;
+window.renderPostEntry = renderPostEntry;
 window.renderSidebar = renderSidebar;
 window.formatDate = formatDate;
 window.formatDateShort = formatDateShort;
