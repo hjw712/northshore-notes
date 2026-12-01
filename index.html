@@ -3,26 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>北岸随笔 · 把思考写下来</title>
-  <meta name="description" content="关于技术、产品与日常的长期记录。">
+  <title data-setting="site_title">北岸随笔 · 把思考写下来</title>
+  <meta name="description" content="关于技术、产品与日常的长期记录。" data-setting-attr="content:site_meta_description">
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
   <div class="container">
     <header class="site-header">
-      <a class="brand" href="/">北岸随笔</a>
+      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
       <nav class="nav">
-        <a class="active" href="/">首页</a>
-        <a href="/archive.html">归档</a>
-        <a href="/tags.html">标签</a>
-        <a href="/about.html">关于</a>
+        <a class="active" href="/" data-setting="nav_home">首页</a>
+        <a href="/archive.html" data-setting="nav_archive">归档</a>
+        <a href="/tags.html" data-setting="nav_tags">标签</a>
+        <a href="/about.html" data-setting="nav_about">关于</a>
       </nav>
     </header>
 
     <section class="hero">
-      <div class="eyebrow">TECH · LIFE · NOTES</div>
-      <h1>把思考写下来，让时间给出答案</h1>
-      <p>关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。</p>
+      <div class="eyebrow" data-setting="home_eyebrow">TECH · LIFE · NOTES</div>
+      <h1 data-setting="home_title">把思考写下来，让时间给出答案</h1>
+      <p data-setting="home_desc">关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。</p>
     </section>
 
     <div class="layout">
@@ -32,31 +32,33 @@
 
       <aside class="sidebar">
         <div class="widget">
-          <h3 class="widget-title">关于</h3>
-          <p>一个记录长期思考的地方。写给未来的自己，也写给恰好路过的人。</p>
+          <h3 class="widget-title" data-setting="home_about_title">关于</h3>
+          <p data-setting="home_about_text">一个记录长期思考的地方。写给未来的自己，也写给恰好路过的人。</p>
         </div>
         <div class="widget">
-          <h3 class="widget-title">标签</h3>
+          <h3 class="widget-title" data-setting="home_tags_title">标签</h3>
           <div class="tag-cloud" id="side-tags"></div>
         </div>
         <div class="widget">
-          <h3 class="widget-title">归档</h3>
+          <h3 class="widget-title" data-setting="home_archive_title">归档</h3>
           <div class="archive-list" id="side-archive"></div>
         </div>
       </aside>
     </div>
 
     <footer class="site-footer">
-      <span>© 2026 北岸随笔</span>
-      <span>由 Cloudflare Pages 提供托管</span>
+      <span data-setting="footer_left">© 2026 北岸随笔</span>
+      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
 
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/md.js"></script>
   <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/settings.js"></script>
   <script>
     (async function () {
+      await window.BlogSettings.load();
       try {
         const { posts } = await BlogAPI.apiGet('/posts');
         renderPostList(document.getElementById('post-list'), posts);
