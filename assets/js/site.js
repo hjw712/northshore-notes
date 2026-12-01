@@ -234,6 +234,22 @@ function initReadingProgress() {
   window.addEventListener('resize', update);
 }
 
+/* ---------- 图片兜底：加载失败时移除占位，避免破图 ---------- */
+
+// 图片 error 事件不冒泡，用捕获阶段监听
+function initImageFallback() {
+  window.addEventListener('error', (e) => {
+    const el = e.target;
+    if (!el || el.tagName !== 'IMG') return;
+    if (el.classList.contains('article-cover')) {
+      el.remove();
+      return;
+    }
+    const box = el.closest ? el.closest('.post-cover') : null;
+    if (box) box.remove();
+  }, true);
+}
+
 window.renderPostList = renderPostList;
 window.renderSidebar = renderSidebar;
 window.formatDate = formatDate;
@@ -247,3 +263,5 @@ window.renderTags = renderTags;
 window.initThemeToggle = initThemeToggle;
 window.initLocalTheme = initLocalTheme;
 window.initReadingProgress = initReadingProgress;
+window.initImageFallback = initImageFallback;
+initImageFallback();
