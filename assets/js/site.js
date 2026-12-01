@@ -32,6 +32,11 @@ const ICONS = {
 
 /* ---------- 多色标签：由标签名散列出色相 ---------- */
 
+// 12 组精心挑选的低饱和色相。
+// 这里只保留「色相索引 → CSS 变量名」的映射，实际颜色由 style.css 定义，
+// 因此切换主题时标签胶囊会自动变色，无需重新渲染 DOM。
+const TAG_PALETTE_SIZE = 12;
+
 // 稳定散列：同一标签名始终得到同一色相
 function hashString(str) {
   let h = 0;
@@ -42,27 +47,9 @@ function hashString(str) {
   return Math.abs(h);
 }
 
-// 12 组精心挑选的低饱和色相，浅色/深色模式各配一套前景与背景
-const TAG_PALETTE = [
-  { light: ['#ddf4ff', '#0969da'], dark: ['#121d2f', '#79c0ff'] },   // 蓝
-  { light: ['#dafbe1', '#1a7f37'], dark: ['#12261a', '#56d364'] },   // 绿
-  { light: ['#fff8c5', '#9a6700'], dark: ['#272115', '#e3b341'] },   // 黄
-  { light: ['#ffebe9', '#cf222e'], dark: ['#2b1618', '#ff7b72'] },   // 红
-  { light: ['#fbefff', '#8250df'], dark: ['#251a33', '#d2a8ff'] },   // 紫
-  { light: ['#fff0e8', '#bc4c00'], dark: ['#2b1a12', '#ffa657'] },   // 橙
-  { light: ['#eaeef2', '#57606a'], dark: ['#1c2128', '#8b949e'] },   // 灰
-  { light: ['#e7f6ef', '#0f766e'], dark: ['#10201e', '#56d4c0'] },   // 青
-  { light: ['#f6e9ff', '#a475e9'], dark: ['#241a2f', '#c297ff'] },   // 淡紫
-  { light: ['#e8f4f8', '#0e7490'], dark: ['#0f1f24', '#67d1e8'] },   // 蓝绿
-  { light: ['#fdeef2', '#b6234f'], dark: ['#2a1219', '#ff8fa8'] },   // 玫红
-  { light: ['#f2f0e6', '#7a6a2f'], dark: ['#222017', '#c9bd7d'] },   // 卡其
-];
-
-function tagStyle(name) {
-  const p = TAG_PALETTE[hashString(String(name)) % TAG_PALETTE.length];
-  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const pair = dark ? p.dark : p.light;
-  return `background:${pair[0]};color:${pair[1]};`;
+// 返回该标签对应的色相索引
+function tagIndex(name) {
+  return hashString(String(name)) % TAG_PALETTE_SIZE;
 }
 
 /* ---------- 显示开关 ---------- */
@@ -126,7 +113,7 @@ function renderTags(tags, withCount) {
   return `<div class="post-tags">${tags
     .map((t) => {
       const count = withCount && withCount[t] ? `<span class="tag-count">${withCount[t]}</span>` : '';
-      return `<a class="tag" style="${tagStyle(t)}" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}${count}</a>`;
+      return `<a class="tag" data-tag="${tagIndex(t)}" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}${count}</a>`;
     })
     .join('')}</div>`;
 }
@@ -179,7 +166,7 @@ function renderSidebar(posts) {
   const sideTags = document.getElementById('side-tags');
   if (sideTags) {
     sideTags.innerHTML = tags.length
-      ? tags.map((t) => `<a class="tag" style="${tagStyle(t)}" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}<span class="tag-count">${tagCounts[t]}</span></a>`).join('')
+      ? tags.map((t) => `<a class="tag" data-tag="${tagIndex(t)}" href="/tags.html#${encodeURIComponent(t)}">${window.escapeHtml(t)}<span class="tag-count">${tagCounts[t]}</span></a>`).join('')
       : '<span class="post-excerpt">暂无标签</span>';
   }
 
@@ -198,29 +185,17 @@ function renderSidebar(posts) {
 }
 
 /* ---------- 主题切换 ---------- */
+// 主题裁决统一交给 theme.js，避免此处与 settings.js 互相覆盖。
+// 保留这两个函数名是为了兼容页面上的既有调用。
 
 function initThemeToggle() {
-  const btn = document.getElementById('theme-toggle');
-  if (!btn) return;
-  btn.addEventListener('click', () => {
-    const root = document.documentElement;
-    const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem('nb-theme', next); } catch (e) {}
-    // 标签色随主题变化，重绘侧栏与列表中的胶囊
-    if (window.BlogSettings && window.BlogSettings.current) {
-      window.BlogSettings.apply(window.BlogSettings.current);
-    }
-  });
+  if (window.Theme) window.Theme.init();
 }
 
 function initLocalTheme() {
-  try {
-    const saved = localStorage.getItem('nb-theme');
-    if (saved === 'dark' || saved === 'light') {
-      document.documentElement.setAttribute('data-theme', saved);
-    }
-  } catch (e) {}
+  if (!window.Theme) return;
+  // 站点设置尚未返回时，先用本地缓存的默认值兜底
+  window.Theme.apply(window.Theme.resolveMode());
 }
 
 /* ---------- 阅读进度条 ---------- */
@@ -267,7 +242,7 @@ window.formatDate = formatDate;
 window.formatDateShort = formatDateShort;
 window.postHref = postHref;
 window.ICONS = ICONS;
-window.tagStyle = tagStyle;
+window.tagIndex = tagIndex;
 window.readTimeLabel = readTimeLabel;
 window.countWords = countWords;
 window.renderTags = renderTags;
