@@ -128,7 +128,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   post_back_text: '← 返回首页',
   // —— 外观配置 ——
   accent_color: '#2563eb',      // 主色调（GitHub Primer 蓝）
-  theme_mode: 'light',          // light | dark | auto
+  theme_mode: 'auto',           // light | dark | auto（默认跟随系统）
   logo_image: '',               // 站点 Logo 图片 URL
   favicon_image: '',            // 站点图标 URL
   hero_image: '',               // 首页首屏背景图 URL
