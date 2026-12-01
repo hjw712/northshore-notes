@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>文章 · 北岸随笔</title>
+  <title data-setting="site_title">文章 · 北岸随笔</title>
+  <meta name="description" content="关于技术、产品与日常的长期记录。" data-setting-attr="content:site_meta_description">
   <link rel="stylesheet" href="/assets/css/style.css">
 </head>
 <body>
   <div class="container">
     <header class="site-header">
-      <a class="brand" href="/">北岸随笔</a>
+      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
       <nav class="nav">
-        <a href="/">首页</a>
-        <a href="/archive.html">归档</a>
-        <a href="/tags.html">标签</a>
-        <a href="/about.html">关于</a>
+        <a href="/" data-setting="nav_home">首页</a>
+        <a href="/archive.html" data-setting="nav_archive">归档</a>
+        <a href="/tags.html" data-setting="nav_tags">标签</a>
+        <a href="/about.html" data-setting="nav_about">关于</a>
       </nav>
     </header>
 
@@ -23,22 +24,27 @@
     </article>
 
     <footer class="site-footer">
-      <span>© 2026 北岸随笔</span>
-      <span>由 Cloudflare Pages 提供托管</span>
+      <span data-setting="footer_left">© 2026 北岸随笔</span>
+      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
     </footer>
   </div>
 
   <script src="/assets/js/api.js"></script>
   <script src="/assets/js/md.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/settings.js"></script>
   <script>
     (async function () {
+      const settings = await window.BlogSettings.load();
+      const siteName = (settings && settings.site_name) || '北岸随笔';
       const slug = new URLSearchParams(location.search).get('slug');
       const box = document.getElementById('article');
       if (!slug) { box.innerHTML = '<p class="post-excerpt">缺少文章标识。</p>'; return; }
       try {
         const { post } = await BlogAPI.apiGet('/posts/' + encodeURIComponent(slug));
-        document.title = post.title + ' · 北岸随笔';
+        document.title = post.title + ' · ' + siteName;
         const tags = (post.tags || []).map((t) => '#' + window.escapeHtml(t)).join(' ');
+        const backText = (settings && settings.post_back_text) || '← 返回首页';
         box.innerHTML = `
           <div class="article-header">
             <div class="post-meta">${window.formatDate(post.createdAt)} · ${window.escapeHtml(post.category)} · ${post.readTime} 分钟阅读 · <span id="view-count">${post.views}</span> 次浏览</div>
@@ -46,7 +52,7 @@
             <div class="post-tags">${tags}</div>
           </div>
           <div class="article-body">${window.renderMarkdown(post.content)}</div>
-          <p style="margin-top:32px;"><a class="back-link" href="/">← 返回首页</a></p>
+          <p style="margin-top:32px;"><a class="back-link" href="/">${window.escapeHtml(backText)}</a></p>
         `;
       } catch (e) {
         box.innerHTML = '<p class="post-excerpt">文章加载失败：' + window.escapeHtml(e.message) + '</p>';
