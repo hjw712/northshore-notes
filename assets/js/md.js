@@ -1,10 +1,22 @@
 // 轻量 Markdown 渲染器（无外部依赖）
+// 支持：标题（含锚点）、段落、列表、引用、代码块、分隔线、图片、链接
 function escapeHtml(str) {
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/** 生成标题锚点 ID：保留中文，英文转小写连字符 */
+function slugify(text) {
+  return String(text)
+    .trim()
+    .toLowerCase()
+    .replace(/[^\w\u4e00-\u9fff\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .slice(0, 60);
 }
 
 function inline(text) {
@@ -37,9 +49,19 @@ function renderMarkdown(md) {
   let inCode = false;
   let codeBuf = [];
   let listType = null;
+  const usedIds = {};
 
   const closeList = () => {
     if (listType) { html.push(`</${listType}>`); listType = null; }
+  };
+
+  // 保证锚点 ID 唯一
+  const uniqueId = (base) => {
+    let id = base || 'section';
+    let n = 2;
+    while (usedIds[id]) { id = base + '-' + n; n++; }
+    usedIds[id] = true;
+    return id;
   };
 
   for (const line of lines) {
@@ -56,11 +78,23 @@ function renderMarkdown(md) {
     }
     if (inCode) { codeBuf.push(line); continue; }
 
+    // 分隔线：--- 或 *** 或 ___
+    if (/^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+      closeList();
+      html.push('<hr>');
+      continue;
+    }
+
     const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
       closeList();
       const level = Math.min(h[1].length + 1, 6);
-      html.push(`<h${level}>${inline(h[2])}</h${level}>`);
+      const raw = h[2].replace(/[*_`]/g, '').trim();
+      const id = uniqueId(slugify(raw));
+      html.push(
+        `<h${level} id="${id}">${inline(h[2])}` +
+        `<a class="anchor" href="#${id}" aria-label="链接到此标题">#</a></h${level}>`
+      );
       continue;
     }
     if (/^\s*>\s?/.test(line)) {
@@ -87,3 +121,4 @@ function renderMarkdown(md) {
 
 window.renderMarkdown = renderMarkdown;
 window.escapeHtml = escapeHtml;
+window.slugify = slugify;
