@@ -29,6 +29,18 @@
 
   // ========== 会话 ==========
 
+  // 应用站点设置（品牌名、页脚文案），并保留后台标题前缀
+  (async function () {
+    try {
+      const settings = await window.BlogSettings.load();
+      if (settings && settings.site_name) {
+        document.title = '管理后台 · ' + settings.site_name;
+      }
+    } catch (e) {
+      // 设置加载失败时保留 HTML 原始内容
+    }
+  })();
+
   (async function () {
     try {
       await BlogAPI.apiGet('/admin/check');
@@ -64,6 +76,8 @@
     box.innerHTML = '<div class="loading">正在加载…</div>';
     try {
       const { posts } = await BlogAPI.apiGet('/admin/posts');
+      const countEl = $('post-count');
+      if (countEl) countEl.textContent = String(posts.length);
       if (!posts.length) {
         box.innerHTML = '<div class="empty-state">还没有文章，点击「新建文章」开始。</div>';
         return;
@@ -452,6 +466,13 @@
       const input = document.querySelector('[data-setting-key="' + key + '"]');
       btn.disabled = !input || input.value === (settingsDefaults[key] || '');
     });
+
+    // 主题色取色器与文本框保持一致
+    const accentText = document.querySelector('[data-setting-key="accent_color"]');
+    const accentSwatch = $('accent-color-picker');
+    if (accentText && accentSwatch && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test((accentText.value || '').trim())) {
+      accentSwatch.value = accentText.value.trim();
+    }
   }
 
   /** 只提交「与打开面板时不同」的项，避免把默认值写死进数据库 */
