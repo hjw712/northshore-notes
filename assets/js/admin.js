@@ -4,9 +4,10 @@
   const loginView = $('login-view');
   const adminView = $('admin-view');
   const editorView = $('editor-view');
+  const settingsView = $('settings-view');
 
   function show(view) {
-    [loginView, adminView, editorView].forEach((v) => { v.style.display = 'none'; });
+    [loginView, adminView, editorView, settingsView].forEach((v) => { v.style.display = 'none'; });
     view.style.display = 'block';
   }
 
@@ -146,5 +147,51 @@
     } catch (err) {
       msg('editor-error', err.message, true);
     }
+  });
+
+  // ===== 站点设置 =====
+
+  const settingInputs = () => document.querySelectorAll('[data-setting-key]');
+
+  async function openSettings() {
+    msg('settings-message', '');
+    try {
+      const { settings } = await BlogAPI.apiGet('/admin/settings');
+      settingInputs().forEach((el) => {
+        const key = el.getAttribute('data-setting-key');
+        el.value = settings[key] !== undefined ? settings[key] : '';
+      });
+      show(settingsView);
+    } catch (err) {
+      msg('admin-message', '设置加载失败：' + window.escapeHtml(err.message), true);
+    }
+  }
+
+  $('settings-btn').addEventListener('click', openSettings);
+
+  $('settings-back').addEventListener('click', () => {
+    show(adminView);
+    loadPosts();
+  });
+
+  $('settings-save').addEventListener('click', async () => {
+    msg('settings-message', '');
+    const payload = {};
+    settingInputs().forEach((el) => {
+      payload[el.getAttribute('data-setting-key')] = el.value;
+    });
+    try {
+      await BlogAPI.apiPut('/admin/settings', { settings: payload });
+      msg('settings-message', '设置已保存，刷新前台页面即可看到效果。');
+      const { settings } = await BlogAPI.apiGet('/admin/settings');
+      if (window.BlogSettings) window.BlogSettings.apply(settings);
+    } catch (err) {
+      msg('settings-message', '保存失败：' + window.escapeHtml(err.message), true);
+    }
+  });
+
+  $('settings-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('settings-save').click();
   });
 })();
