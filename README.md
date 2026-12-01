@@ -37,6 +37,7 @@ assets/js/settings.js       设置加载与外观应用（CSS 变量 / Logo / fa
 assets/js/admin.js          后台逻辑（登录 / 编辑器 / 媒体库 / 设置面板）
 assets/img/                 图片源文件（封面与示意图，运行时由 R2 提供）
 tools/make-cover.py         封面图生成脚本（纯 Python，无第三方依赖）
+tools/bump-version.js       静态资源版本号一键维护（改 JS/CSS 后必跑）
 ```
 
 ## API 接口
@@ -290,6 +291,30 @@ git add . && git commit -m "更新文章或代码" && git push origin main
 ```
 
 本地没有直接可用的 git 凭证时，也可以通过 GitHub REST API 的 Contents API 更新文件内容触发部署。
+
+### 静态资源缓存（重要）
+
+Cloudflare Pages 默认给 `/assets/*` 加 `Cache-Control: public, max-age=14400`（缓存 4 小时）。
+这会导致**部署了新代码，浏览器 / 微信内置浏览器却仍在执行旧的 JS**，表现为「明明改了却不生效」
+（例如文章里的 `!video[...]` 被当成普通链接渲染）。
+
+本项目用两层机制根治：
+
+1. **`_headers`** —— 覆盖 Pages 默认缓存策略：
+   - `/assets/js/*`、`/assets/css/*` → `max-age=0, must-revalidate`，每次回源校验（靠 ETag 返回 304，流量极小）
+   - `/assets/img/*` → `max-age=31536000, immutable`，内容不变可长期缓存
+   - 同时下发 `X-Content-Type-Options`、`Referrer-Policy`、`X-Frame-Options`、`Permissions-Policy`
+2. **版本戳** —— 所有 HTML 引用 `/assets/...` 时带 `?v=<版本号>`，URL 变化即刻绕过所有缓存层
+
+**改了 JS / CSS 后必须执行：**
+
+```bash
+node tools/bump-version.js        # 用当天日期作为版本号
+node tools/bump-version.js 20260101-2   # 或手动指定
+node tools/bump-version.js --check       # 只检查，不修改
+```
+
+改完记得 `git add . && git commit -m "..." && git push origin main`。
 
 ## 设计参考
 
