@@ -1,7 +1,32 @@
+// 北岸随笔 · Cloudflare Pages Functions API
+// 路由：/api/* 全部由本文件处理（functions/api/[[path]].ts）
+//
+// 公开接口
+//   GET    /api/settings            全站设置（文案 + 外观）
+//   GET    /api/posts               已发布文章列表
+//   GET    /api/posts/:slug         文章详情（浏览量 +1）
+//   GET    /api/img/:key            从 R2 读取图片
+//   POST   /api/auth/login          管理员登录
+//   POST   /api/auth/logout         退出登录
+//
+// 管理接口（需 Cookie 会话）
+//   GET    /api/admin/check         会话检查
+//   GET    /api/admin/settings      读取设置
+//   PUT    /api/admin/settings      保存设置
+//   GET    /api/admin/posts         全部文章（含草稿）
+//   POST   /api/admin/posts         新建文章
+//   PUT    /api/admin/posts/:id     更新文章
+//   DELETE /api/admin/posts/:id     删除文章
+//   GET    /api/admin/media         媒体库列表
+//   POST   /api/admin/upload        上传图片到 R2
+//   DELETE /api/admin/media/:id     删除图片（R2 + D1）
+
 interface Env {
   DB: D1Database;
   ADMIN_PASSWORD: string;
   SESSION_SECRET: string;
+  /** R2 桶绑定，用于存放上传的图片 */
+  IMAGES: R2Bucket;
 }
 
 interface PostRow {
@@ -15,36 +40,72 @@ interface PostRow {
   read_time: number;
   published: number;
   views: number;
+  cover_image: string;
   created_at: string;
   updated_at: string;
+}
+
+interface MediaRow {
+  id: number;
+  key: string;
+  filename: string;
+  content_type: string;
+  size: number;
+  width: number;
+  height: number;
+  url: string;
+  created_at: string;
 }
 
 const COOKIE_NAME = 'nb_session';
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
-// 全站默认设置：所有页面的可编辑文案。
+/** 单张图片大小上限：8 MB */
+const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+/** 允许上传的图片类型 → 文件扩展名 */
+const ALLOWED_IMAGE_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/svg+xml': 'svg',
+};
+
+// 全站默认设置：所有页面的可编辑文案与外观配置。
 // 存于 settings 表的记录覆盖此处的默认值；表中不存在的键回落至此。
 const DEFAULT_SETTINGS: Record<string, string> = {
+  // 品牌
   site_name: '北岸随笔',
   site_title: '北岸随笔 · 把思考写下来',
   site_meta_description: '关于技术、产品与日常的长期记录。',
+  author_name: '黄建文',
+  // 导航
   nav_home: '首页',
   nav_archive: '归档',
   nav_tags: '标签',
   nav_about: '关于',
+  // 页脚
   footer_left: '© 2026 北岸随笔',
   footer_right: '由 Cloudflare Pages 提供托管',
+  // 首页首屏
   home_eyebrow: 'TECH · LIFE · NOTES',
   home_title: '把思考写下来，让时间给出答案',
   home_desc: '关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。',
+  home_author: '黄建文',
+  // 首页侧栏
   home_about_title: '关于',
   home_about_text: '一个记录长期思考的地方。写给未来的自己，也写给恰好路过的人。',
   home_tags_title: '标签',
   home_archive_title: '归档',
+  // 归档页
   archive_title: '归档',
   archive_desc: '按时间排列的全部文章。',
+  // 标签页
   tags_title: '标签',
   tags_desc: '按主题浏览全部文章。',
+  // 关于页
   about_title: '关于',
   about_desc: '一个记录长期思考的地方。',
   about_body: [
@@ -62,10 +123,34 @@ const DEFAULT_SETTINGS: Record<string, string> = {
     '',
     '如果你想讨论某篇文章，可以通过 GitHub 仓库提交 Issue。虽然不一定每条都会回复，但所有反馈都会读到。',
   ].join('\n'),
+  // 文章页
   post_back_text: '← 返回首页',
+  // —— 外观配置 ——
+  accent_color: '#92400E',      // 主色调
+  theme_mode: 'light',          // light | dark | auto
+  logo_image: '',               // 站点 Logo 图片 URL
+  favicon_image: '',            // 站点图标 URL
+  hero_image: '',               // 首页首屏背景图 URL
+  show_view_count: 'on',        // on | off
+  show_read_time: 'on',         // on | off
 };
 
 const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS);
+
+/** 设置项的中文分组与说明，供后台渲染与前端提示 */
+const SETTING_GROUPS: { title: string; hint: string; keys: string[] }[] = [
+  { title: '全站品牌', hint: '站点名称会出现在左上角与页脚。', keys: ['site_name', 'site_title', 'site_meta_description', 'author_name'] },
+  { title: '导航菜单', hint: '留空表示回落到默认文字。', keys: ['nav_home', 'nav_archive', 'nav_tags', 'nav_about'] },
+  { title: '首页首屏', hint: '首屏的大标题与介绍文字。', keys: ['home_eyebrow', 'home_title', 'home_desc'] },
+  { title: '首页侧栏', hint: '右侧三个小栏目。', keys: ['home_about_title', 'home_about_text', 'home_tags_title', 'home_archive_title'] },
+  { title: '归档页', hint: '', keys: ['archive_title', 'archive_desc'] },
+  { title: '标签页', hint: '', keys: ['tags_title', 'tags_desc'] },
+  { title: '关于页', hint: '正文支持 Markdown。', keys: ['about_title', 'about_desc', 'about_body'] },
+  { title: '文章页', hint: '', keys: ['post_back_text'] },
+  { title: '外观主题', hint: '主色调支持任意十六进制颜色；主题模式可设为跟随系统。', keys: ['accent_color', 'theme_mode'] },
+  { title: '图片资源', hint: '在「媒体库」上传后，从设置里选择图片。', keys: ['logo_image', 'favicon_image', 'hero_image'] },
+  { title: '显示选项', hint: '控制列表中是否显示浏览量与阅读时长。', keys: ['show_view_count', 'show_read_time'] },
+];
 
 
 function json(data: unknown, status = 200, headers: Record<string, string> = {}) {
@@ -143,6 +228,7 @@ function publicPost(row: PostRow, withContent = false) {
     readTime: row.read_time,
     published: Boolean(row.published),
     views: row.views,
+    coverImage: row.cover_image || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -150,8 +236,96 @@ function publicPost(row: PostRow, withContent = false) {
   return base;
 }
 
-function parseSlugOrId(path: string): string {
-  return decodeURIComponent(path.split('/').filter(Boolean)[0] || '');
+function publicMedia(row: MediaRow) {
+  return {
+    id: row.id,
+    key: row.key,
+    filename: row.filename,
+    contentType: row.content_type,
+    size: row.size,
+    width: row.width,
+    height: row.height,
+    url: row.url,
+    createdAt: row.created_at,
+  };
+}
+
+/** 合并数据库覆盖项与默认值 */
+async function readSettings(env: Env): Promise<Record<string, string>> {
+  const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
+  const merged: Record<string, string> = { ...DEFAULT_SETTINGS };
+  for (const row of results as { key: string; value: string }[]) {
+    if (Object.prototype.hasOwnProperty.call(merged, row.key)) merged[row.key] = row.value;
+  }
+  return merged;
+}
+
+/**
+ * 从 PNG / JPEG / GIF / WebP 头部解析图片尺寸，用于前端预留占位高度，避免布局抖动。
+ * 解析失败返回 0×0，不影响上传。
+ */
+function readImageSize(buf: ArrayBuffer, type: string): { width: number; height: number } {
+  const view = new DataView(buf);
+  try {
+    // PNG: 8 字节签名 + IHDR
+    if (type === 'image/png' && view.byteLength > 24) {
+      return { width: view.getUint32(16), height: view.getUint32(20) };
+    }
+    // GIF: 逻辑屏幕描述符
+    if (type === 'image/gif' && view.byteLength > 10) {
+      return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+    }
+    // WebP (VP8X / VP8L / VP8)
+    if (type === 'image/webp' && view.byteLength > 30) {
+      const fourcc = String.fromCharCode(
+        view.getUint8(8), view.getUint8(9), view.getUint8(10), view.getUint8(11)
+      );
+      if (fourcc === 'VP8X') {
+        const w = 1 + (view.getUint8(24) | (view.getUint8(25) << 8) | (view.getUint8(26) << 16));
+        const h = 1 + (view.getUint8(27) | (view.getUint8(28) << 8) | (view.getUint8(29) << 16));
+        return { width: w, height: h };
+      }
+      if (fourcc === 'VP8 ') {
+        return { width: view.getUint16(26, true) & 0x3fff, height: view.getUint16(28, true) & 0x3fff };
+      }
+      if (fourcc === 'VP8L') {
+        const b = view.getUint8(21), c = view.getUint8(22), d = view.getUint8(23);
+        return { width: (c & 0x3f) + 1, height: (((b & 0x0f) << 10) | (c >> 6) << 6 | (d >> 2) & 0x3f) + 1 };
+      }
+    }
+    // JPEG: 逐段扫描 SOFn 标记
+    if (type === 'image/jpeg') {
+      let offset = 2;
+      while (offset + 9 < view.byteLength) {
+        if (view.getUint8(offset) !== 0xff) { offset++; continue; }
+        const marker = view.getUint8(offset + 1);
+        // SOF0-SOF3, SOF5-SOF7, SOF9-SOF11, SOF13-SOF15
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+          return { height: view.getUint16(offset + 5), width: view.getUint16(offset + 7) };
+        }
+        const segLen = view.getUint16(offset + 2);
+        if (segLen <= 0) break;
+        offset += 2 + segLen;
+      }
+    }
+  } catch {
+    // 解析异常忽略，返回 0×0
+  }
+  return { width: 0, height: 0 };
+}
+
+/** 生成安全的对象键：uploads/YYYY/MM/<uuid>.<ext> */
+function buildObjectKey(ext: string): string {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const rand = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+  return `uploads/${y}/${m}/${rand}.${ext}`;
+}
+
+/** R2 对象键只允许安全字符，避免路径穿越 */
+function isSafeKey(key: string): boolean {
+  return /^[a-zA-Z0-9/_.-]+$/.test(key) && !key.includes('..');
 }
 
 export const onRequest: PagesFunction<Env> = async (context) => {
@@ -164,14 +338,28 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   const segments = rest.split('/').filter(Boolean);
 
   try {
+    // ===== 公开接口 =====
+
     // GET /api/settings —— 全站设置（公开，供前台页面渲染）
     if (segments.length === 1 && segments[0] === 'settings' && method === 'GET') {
-      const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
-      const merged: Record<string, string> = { ...DEFAULT_SETTINGS };
-      for (const row of results as { key: string; value: string }[]) {
-        if (Object.prototype.hasOwnProperty.call(merged, row.key)) merged[row.key] = row.value;
+      return json({ ok: true, settings: await readSettings(env), groups: SETTING_GROUPS });
+    }
+
+    // GET /api/img/:key —— 从 R2 读取图片
+    if (segments.length >= 2 && segments[0] === 'img' && method === 'GET') {
+      const key = segments.slice(1).join('/');
+      if (!isSafeKey(key)) return new Response('Bad key', { status: 400 });
+      const object = await env.IMAGES.get(key);
+      if (!object) return new Response('Not found', { status: 404 });
+      const headers = new Headers();
+      headers.set('content-type', object.httpMetadata?.contentType || 'application/octet-stream');
+      headers.set('cache-control', 'public, max-age=31536000, immutable');
+      headers.set('x-content-type-options', 'nosniff');
+      // SVG 可能包含脚本，禁用其一切外部能力，阻断 XSS
+      if ((object.httpMetadata?.contentType || '') === 'image/svg+xml') {
+        headers.set('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
       }
-      return json({ ok: true, settings: merged });
+      return new Response(object.body, { headers });
     }
 
     // GET /api/posts —— 已发布文章列表
@@ -184,7 +372,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
 
     // GET /api/posts/:slug —— 文章详情 + 浏览量自增
     if (segments.length === 2 && segments[0] === 'posts' && method === 'GET') {
-      const slug = parseSlugOrId(segments[1]);
+      const slug = decodeURIComponent(segments[1]);
       const row = await env.DB.prepare('SELECT * FROM posts WHERE slug = ? AND published = 1')
         .bind(slug).first<PostRow>();
       if (!row) return fail('文章不存在', 404);
@@ -208,7 +396,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       });
     }
 
-    // 以下接口均需鉴权
+    // ===== 管理接口（需鉴权） =====
     const isAdminRoute = segments[0] === 'admin';
     if (isAdminRoute) {
       const token = getCookie(request, COOKIE_NAME);
@@ -223,24 +411,37 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       // GET /api/admin/settings —— 读取设置（供后台表单填充）
       if (segments.length === 2 && segments[1] === 'settings' && method === 'GET') {
         const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
-        const merged: Record<string, string> = { ...DEFAULT_SETTINGS };
-        for (const row of results as { key: string; value: string }[]) {
-          if (Object.prototype.hasOwnProperty.call(merged, row.key)) merged[row.key] = row.value;
-        }
-        return json({ ok: true, settings: merged });
+        const overrides: Record<string, string> = {};
+        for (const row of results as { key: string; value: string }[]) overrides[row.key] = row.value;
+        return json({
+          ok: true,
+          settings: await readSettings(env),
+          overrides,
+          defaults: DEFAULT_SETTINGS,
+          groups: SETTING_GROUPS,
+        });
       }
 
       // PUT /api/admin/settings —— 保存设置
+      // 仅写入「与默认值不同」的项；显式传空字符串表示删除覆盖、回落到默认值。
       if (segments.length === 2 && segments[1] === 'settings' && method === 'PUT') {
-        const b = await request.json().catch(() => ({})) as { settings?: Record<string, unknown> };
+        const b = await request.json().catch(() => ({})) as {
+          settings?: Record<string, unknown>;
+          reset?: string[];
+        };
         const incoming = b.settings && typeof b.settings === 'object' ? b.settings : {};
+        const resetList = Array.isArray(b.reset) ? b.reset : [];
         const now = new Date().toISOString();
         const statements: { sql: string; args: string[] }[] = [];
+
         for (const key of SETTING_KEYS) {
-          if (!Object.prototype.hasOwnProperty.call(incoming, key)) continue;
-          const value = String(incoming[key] ?? '');
-          if (value.trim() === '') {
-            // 留空表示回落到默认值，删除该条覆盖记录
+          const inReset = resetList.includes(key);
+          const has = Object.prototype.hasOwnProperty.call(incoming, key);
+          if (!inReset && !has) continue;
+
+          let value = inReset ? '' : String(incoming[key] ?? '');
+          // 留空 = 删除覆盖记录，读取时回落到默认值
+          if (value.trim() === '' || value === DEFAULT_SETTINGS[key]) {
             statements.push({ sql: 'DELETE FROM settings WHERE key = ?', args: [key] });
           } else {
             statements.push({
@@ -253,14 +454,65 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (statements.length) {
           await env.DB.batch(statements.map((s) => env.DB.prepare(s.sql).bind(...s.args)));
         }
-        return json({ ok: true, updated: statements.length });
+        return json({ ok: true, updated: statements.length, settings: await readSettings(env) });
+      }
+
+      // GET /api/admin/media —— 媒体库列表
+      if (segments.length === 2 && segments[1] === 'media' && method === 'GET') {
+        const { results } = await env.DB.prepare('SELECT * FROM media ORDER BY created_at DESC LIMIT 200').all();
+        return json({ ok: true, media: (results as MediaRow[]).map(publicMedia) });
+      }
+
+      // POST /api/admin/upload —— 上传图片到 R2
+      if (segments.length === 2 && segments[1] === 'upload' && method === 'POST') {
+        const form = await request.formData().catch(() => null);
+        if (!form) return fail('请求格式错误，需要 multipart/form-data');
+        const file = form.get('file');
+        if (!file || typeof file === 'string') return fail('未收到文件');
+        const blob = file as File;
+
+        const type = (blob.type || '').toLowerCase();
+        const ext = ALLOWED_IMAGE_TYPES[type];
+        if (!ext) return fail('仅支持 JPG / PNG / GIF / WebP / AVIF / SVG 格式', 415);
+        if (blob.size > MAX_UPLOAD_BYTES) {
+          return fail(`图片过大（${(blob.size / 1024 / 1024).toFixed(1)} MB），上限 8 MB`, 413);
+        }
+
+        const buf = await blob.arrayBuffer();
+        const key = buildObjectKey(ext);
+        const size = buf.byteLength;
+
+        await env.IMAGES.put(key, buf, {
+          httpMetadata: { contentType: type, cacheControl: 'public, max-age=31536000, immutable' },
+          customMetadata: { originalName: blob.name || key },
+        });
+
+        const dims = readImageSize(buf, type);
+        const publicUrl = `/api/img/${key}`;
+        const now = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO media (key, filename, content_type, size, width, height, url, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).bind(key, (blob.name || '').slice(0, 200), type, size, dims.width, dims.height, publicUrl, now).run();
+
+        const row = await env.DB.prepare('SELECT * FROM media WHERE key = ?').bind(key).first<MediaRow>();
+        return json({ ok: true, media: row ? publicMedia(row) : { key, url: publicUrl, contentType: type, size, width: dims.width, height: dims.height } });
+      }
+
+      // DELETE /api/admin/media/:id —— 删除图片
+      if (segments.length === 3 && segments[1] === 'media' && method === 'DELETE') {
+        const id = Number(segments[2]);
+        if (!Number.isInteger(id)) return fail('无效的媒体 ID');
+        const row = await env.DB.prepare('SELECT * FROM media WHERE id = ?').bind(id).first<MediaRow>();
+        if (!row) return fail('图片不存在', 404);
+        await env.IMAGES.delete(row.key).catch(() => {});
+        await env.DB.prepare('DELETE FROM media WHERE id = ?').bind(id).run();
+        return json({ ok: true });
       }
 
       // GET /api/admin/posts —— 全部文章（含草稿）
       if (segments.length === 2 && segments[1] === 'posts' && method === 'GET') {
-        const { results } = await env.DB.prepare(
-          'SELECT * FROM posts ORDER BY created_at DESC'
-        ).all();
+        const { results } = await env.DB.prepare('SELECT * FROM posts ORDER BY created_at DESC').all();
         return json({ ok: true, posts: (results as PostRow[]).map((r) => publicPost(r, true)) });
       }
 
@@ -276,8 +528,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (exist) return fail('slug 已存在', 409);
         const now = new Date().toISOString();
         await env.DB.prepare(
-          `INSERT INTO posts (slug, title, excerpt, content, category, tags, read_time, published, views, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+          `INSERT INTO posts (slug, title, excerpt, content, category, tags, read_time, published, views, cover_image, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`
         ).bind(
           slug,
           title,
@@ -287,6 +539,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           JSON.stringify(Array.isArray(b.tags) ? b.tags : []),
           Number(b.readTime) || 5,
           b.published ? 1 : 0,
+          String(b.coverImage || ''),
           now,
           now
         ).run();
@@ -305,7 +558,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const dup = await env.DB.prepare('SELECT id FROM posts WHERE slug = ? AND id != ?').bind(slug, id).first();
         if (dup) return fail('slug 已被其他文章占用', 409);
         await env.DB.prepare(
-          `UPDATE posts SET slug=?, title=?, excerpt=?, content=?, category=?, tags=?, read_time=?, published=?, updated_at=?
+          `UPDATE posts SET slug=?, title=?, excerpt=?, content=?, category=?, tags=?, read_time=?, published=?, cover_image=?, updated_at=?
            WHERE id=?`
         ).bind(
           slug,
@@ -316,6 +569,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           b.tags !== undefined ? JSON.stringify(Array.isArray(b.tags) ? b.tags : []) : existing.tags,
           b.readTime !== undefined ? Number(b.readTime) || 5 : existing.read_time,
           b.published !== undefined ? (b.published ? 1 : 0) : existing.published,
+          b.coverImage !== undefined ? String(b.coverImage) : (existing.cover_image || ''),
           new Date().toISOString(),
           id
         ).run();
