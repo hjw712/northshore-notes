@@ -36,13 +36,10 @@
       root.style.setProperty('--accent-border', p.border);
     }
 
-    // 2. 主题模式：light / dark / auto
-    const mode = settings.theme_mode || 'light';
-    if (mode === 'auto') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
-    } else {
-      root.setAttribute('data-theme', mode === 'dark' ? 'dark' : 'light');
+    // 2. 主题模式：交给 theme.js 统一裁决。
+    //    站点设置只是「默认主题」，不会覆盖用户已做的显式选择。
+    if (window.Theme) {
+      window.Theme.setSiteDefault(settings.theme_mode);
     }
 
     // 3. 首屏背景图
