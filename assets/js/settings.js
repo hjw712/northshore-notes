@@ -57,9 +57,10 @@
   // 应用 Logo 与 favicon
   function applyImages(settings) {
     const logo = (settings.logo_image || '').trim();
-    const brand = document.querySelector('.brand');
-    if (brand) {
+    // 头尾各有一个 .brand，两者都要同步
+    document.querySelectorAll('.brand').forEach((brand) => {
       let img = brand.querySelector('.brand-logo');
+      const mark = brand.querySelector('.brand-mark');
       if (logo) {
         if (!img) {
           img = document.createElement('img');
@@ -69,10 +70,13 @@
         }
         img.src = logo;
         img.style.display = '';
-      } else if (img) {
-        img.style.display = 'none';
+        // 用了图片 Logo 就不再显示文字标识块，避免两个标识叠在一起
+        if (mark) mark.style.display = 'none';
+      } else {
+        if (img) img.style.display = 'none';
+        if (mark) mark.style.display = '';
       }
-    }
+    });
 
     const favicon = (settings.favicon_image || '').trim();
     if (favicon) {
@@ -96,7 +100,11 @@
     // 纯文本节点：data-setting="key"
     document.querySelectorAll('[data-setting]').forEach((el) => {
       const key = el.getAttribute('data-setting');
-      if (has(settings, key)) el.textContent = settings[key];
+      if (!has(settings, key)) return;
+      // 元素内含子节点时（如品牌名 + 标识块），textContent 会把结构一起抹掉。
+      // 这类节点应当把 data-setting 放在内部文本承载元素上，这里只做兜底跳过。
+      if (el.children.length > 0) return;
+      el.textContent = settings[key];
     });
 
     // Markdown 节点：data-setting-md="key"
@@ -142,3 +150,4 @@
 
   window.BlogSettings = { load, apply, applyTheme };
 })();
+{"path":"7fa3a4e5d86aec2598754781257be1d2cceaad4b","mode":"100644","type":"blob"}

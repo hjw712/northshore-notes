@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>页面不存在 · 北岸随笔</title>
+  <meta name="robots" content="noindex, follow">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
+  <script>
+    (function () {
+      try {
+        var u = localStorage.getItem('nb-theme-user');
+        var d = localStorage.getItem('nb-theme-default');
+        var m = (u === 'light' || u === 'dark' || u === 'auto') ? u
+              : ((d === 'light' || d === 'dark' || d === 'auto') ? d : 'auto');
+        var e = m === 'auto'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : m;
+        var r = document.documentElement;
+        r.setAttribute('data-theme', e);
+        r.setAttribute('data-theme-mode', m);
+        r.style.colorScheme = e;
+      } catch (err) {}
+    })();
+  </script>
+  <style>
+    .error-page {
+      min-height: 72vh;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      padding-block: var(--sp-9);
+    }
+    .error-code {
+      font-family: var(--font-mono);
+      font-size: clamp(4rem, 16vw, 9rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.05em;
+      color: var(--c-fg);
+      margin: 0;
+    }
+    .error-code span {
+      color: var(--accent);
+    }
+    .error-page h1 {
+      font-size: var(--fs-xl);
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin: var(--sp-5) 0 var(--sp-3);
+    }
+    .error-page p {
+      color: var(--c-fg-muted);
+      margin: 0 0 var(--sp-6);
+    }
+    .error-actions {
+      display: flex;
+      gap: var(--sp-3);
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="site-header"></div>
+  <div id="site-drawer"></div>
+
+  <main class="shell">
+    <div class="error-page">
+      <div>
+        <p class="error-code">4<span>04</span></p>
+        <h1>这个页面不存在</h1>
+        <p>链接可能已经失效，或者地址输入有误。</p>
+        <div class="error-actions">
+          <a class="btn btn-primary" href="/">返回首页</a>
+          <a class="btn" href="/search.html">搜索文章</a>
+          <a class="btn" href="/archive.html">浏览归档</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/layout.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/ui.js?v=20261201-4"></script>
+  <script>
+    (async function () {
+      window.Layout.mount();
+      const settings = await window.BlogSettings.load();
+      window.Theme.init();
+      window.Layout.applySocials(settings);
+    })();
+  </script>
+</body>
+</html>
+{"path":"366adad74245c5ce09d8763cdf585c5b32e0ff3e","mode":"100644","type":"blob"}

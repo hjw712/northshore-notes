@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-setting="site_title">关于 · 北岸随笔</title>
   <meta name="description" content="一个记录长期思考的地方。" data-setting-attr="content:about_desc">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-2">
+  <link rel="alternate" type="application/rss+xml" title="RSS 订阅" href="/api/rss.xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
   <script>
-    // 首帧前确定主题，避免深色模式下的白屏闪烁。
-    // 优先级与 assets/js/theme.js 一致：用户显式选择 > 站点默认（本地缓存） > 系统偏好。
     (function () {
       try {
         var u = localStorage.getItem('nb-theme-user');
@@ -27,58 +26,70 @@
   </script>
 </head>
 <body>
-  <div class="container">
-    <header class="site-header">
-      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
-      <nav class="nav">
-        <a href="/" data-setting="nav_home">首页</a>
-        <a href="/archive.html" data-setting="nav_archive">归档</a>
-        <a href="/tags.html" data-setting="nav_tags">标签</a>
-        <a class="active" href="/about.html" data-setting="nav_about">关于</a>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
-        </button>
-      </nav>
-    </header>
+  <div id="site-header"></div>
+  <div id="site-drawer"></div>
 
+  <main class="shell">
     <section class="page-head">
+      <span class="eyebrow">ABOUT</span>
       <h1 data-setting="about_title">关于</h1>
       <p data-setting="about_desc">一个记录长期思考的地方。</p>
     </section>
 
-    <main class="article">
-      <div class="article-body" data-setting-md="about_body">
-        <p>这里写技术、产品，也写一些暂时归不进任何类别的想法。更新不频繁，但每篇都经过重新阅读才发布。</p>
-
-        <h2>写什么</h2>
-        <p>技术文章聚焦实际做过的项目，记录决定背后的理由和取舍，而不是复述文档。产品相关的文字关注成本、边界和适用条件。随笔部分则更随意一些，主要留给那些还没形成结论的思考。</p>
-
-        <h2>为什么不追热点</h2>
-        <p>热点信息的半衰期太短，写完往往就已经过时。我更愿意写那些半年后仍然成立的内容：一个架构选择的依据，一次迁移中踩过的坑，一个反复验证过的判断方法。</p>
-
-        <h2>联系方式</h2>
-        <p>如果你想讨论某篇文章，可以通过 GitHub 仓库提交 Issue。虽然不一定每条都会回复，但所有反馈都会读到。</p>
+    <div class="about-grid">
+      <aside class="about-card">
+        <div class="about-avatar" id="about-avatar">N</div>
+        <div>
+          <h3 data-setting="author_name">黄建文</h3>
+          <p data-setting="site_meta_description">关于技术、产品与日常的长期记录。</p>
+          <div class="about-stats" id="about-stats" hidden>
+            <div><b id="about-posts">0</b><span>文章</span></div>
+            <div><b id="about-views">0</b><span>浏览</span></div>
+            <div><b id="about-years">0</b><span>年</span></div>
+          </div>
+        </div>
+      </aside>
+      <div class="article-body" id="about-body">
+        <div class="loading">正在加载…</div>
       </div>
-    </main>
+    </div>
+  </main>
 
-    <footer class="site-footer">
-      <span data-setting="footer_left">© 2026 北岸随笔</span>
-      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
-    </footer>
-  </div>
+  <div id="site-footer"></div>
 
-  <script src="/assets/js/theme.js?v=20261201-2"></script>
-  <script src="/assets/js/api.js?v=20261201-2"></script>
-  <script src="/assets/js/md.js?v=20261201-2"></script>
-  <script src="/assets/js/site.js?v=20261201-2"></script>
-  <script src="/assets/js/settings.js?v=20261201-2"></script>
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/layout.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/ui.js?v=20261201-4"></script>
   <script>
     (async function () {
-      await window.BlogSettings.load();
+      window.Layout.mount();
+      const settings = await window.BlogSettings.load();
       window.Theme.init();
+      window.Layout.applySocials(settings);
+
+      // 关于正文
+      const body = document.getElementById('about-body');
+      if (settings && settings.about_body) {
+        body.innerHTML = window.renderMarkdown(settings.about_body);
+      } else {
+        body.innerHTML = '<p class="muted">还没有填写关于内容。</p>';
+      }
+
+      // 统计
+      try {
+        const { posts } = await BlogAPI.apiGet('/posts');
+        const stats = window.collectStats(posts);
+        document.getElementById('about-posts').textContent = posts.length;
+        document.getElementById('about-views').textContent = stats.views;
+        document.getElementById('about-years').textContent = stats.yearCount;
+        document.getElementById('about-stats').hidden = false;
+      } catch (e) { /* 统计失败不影响正文 */ }
     })();
   </script>
 </body>
 </html>
+{"path":"9f1953f71fe89b398422c2b74a438509f06203a1","mode":"100644","type":"blob"}

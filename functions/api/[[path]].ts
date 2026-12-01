@@ -40,6 +40,7 @@ interface PostRow {
   tags: string;
   read_time: number;
   published: number;
+  pinned: number;
   views: number;
   cover_image: string;
   word_count: number;
@@ -166,6 +167,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   nav_archive: '归档',
   nav_tags: '标签',
   nav_about: '关于',
+  nav_search: '搜索',
   // 页脚
   footer_left: '© 2026 北岸随笔',
   footer_right: '由 Cloudflare Pages 提供托管',
@@ -179,6 +181,11 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   home_about_text: '一个记录长期思考的地方。写给未来的自己，也写给恰好路过的人。',
   home_tags_title: '标签',
   home_archive_title: '归档',
+  home_featured_title: '精选',
+  home_latest_title: '最新文章',
+  home_categories_title: '分类',
+  home_subscribe_title: '订阅',
+  home_subscribe_text: '新文章发布时通过 RSS 订阅，不错过任何更新。',
   // 归档页
   archive_title: '归档',
   archive_desc: '按时间排列的全部文章。',
@@ -205,8 +212,11 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   ].join('\n'),
   // 文章页
   post_back_text: '← 返回首页',
+  post_toc_title: '目录',
+  post_related_title: '相关文章',
+  post_share_title: '分享',
   // —— 外观配置 ——
-  accent_color: '#2563eb',      // 主色调（GitHub Primer 蓝）
+  accent_color: '#2563eb',      // 主色调
   theme_mode: 'auto',           // light | dark | auto（默认跟随系统）
   theme_stamp: '',              // 主题模式版本戳：变更时用于重置访客本机偏好
   logo_image: '',               // 站点 Logo 图片 URL
@@ -214,6 +224,16 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   hero_image: '',               // 首页首屏背景图 URL
   show_view_count: 'on',        // on | off
   show_read_time: 'on',         // on | off
+  show_toc: 'on',               // on | off —— 文章页目录
+  show_related: 'on',           // on | off —— 文章页相关推荐
+  show_share: 'on',             // on | off —— 文章页分享按钮
+  show_code_copy: 'on',         // on | off —— 代码块复制按钮
+  show_author: 'on',            // on | off —— 显示作者署名
+  // 社交与联系方式
+  social_github: '',
+  social_email: '',
+  social_weibo: '',
+  social_x: '',
 };
 
 // theme_stamp 由服务端在主题模式变更时自动维护，不接受客户端写入
@@ -222,17 +242,19 @@ const SETTING_KEYS = Object.keys(DEFAULT_SETTINGS).filter((k) => k !== 'theme_st
 /** 设置项的中文分组与说明，供后台渲染与前端提示 */
 const SETTING_GROUPS: { title: string; hint: string; keys: string[] }[] = [
   { title: '全站品牌', hint: '站点名称会出现在左上角与页脚。', keys: ['site_name', 'site_title', 'site_meta_description', 'author_name'] },
-  { title: '导航菜单', hint: '留空表示回落到默认文字。', keys: ['nav_home', 'nav_archive', 'nav_tags', 'nav_about'] },
+  { title: '导航菜单', hint: '留空表示回落到默认文字。', keys: ['nav_home', 'nav_archive', 'nav_tags', 'nav_about', 'nav_search'] },
   { title: '页脚', hint: '所有页面共用的页脚文案。', keys: ['footer_left', 'footer_right'] },
   { title: '首页首屏', hint: '首屏的大标题与介绍文字。', keys: ['home_eyebrow', 'home_title', 'home_desc', 'home_author'] },
+  { title: '首页分区', hint: '首页各个区块的标题。', keys: ['home_featured_title', 'home_latest_title', 'home_categories_title', 'home_subscribe_title', 'home_subscribe_text'] },
   { title: '首页侧栏', hint: '右侧三个小栏目。', keys: ['home_about_title', 'home_about_text', 'home_tags_title', 'home_archive_title'] },
   { title: '归档页', hint: '', keys: ['archive_title', 'archive_desc'] },
   { title: '标签页', hint: '', keys: ['tags_title', 'tags_desc'] },
   { title: '关于页', hint: '正文支持 Markdown。', keys: ['about_title', 'about_desc', 'about_body'] },
-  { title: '文章页', hint: '', keys: ['post_back_text'] },
+  { title: '文章页', hint: '', keys: ['post_back_text', 'post_toc_title', 'post_related_title', 'post_share_title'] },
   { title: '外观主题', hint: '主色调支持任意十六进制颜色；主题模式可设为跟随系统。', keys: ['accent_color', 'theme_mode'] },
   { title: '图片资源', hint: '在「媒体库」上传后，从设置里选择图片。', keys: ['logo_image', 'favicon_image', 'hero_image'] },
-  { title: '显示选项', hint: '控制列表中是否显示浏览量与阅读时长。', keys: ['show_view_count', 'show_read_time'] },
+  { title: '显示选项', hint: '控制列表中是否显示浏览量、阅读时长、目录、相关推荐等功能。', keys: ['show_view_count', 'show_read_time', 'show_toc', 'show_related', 'show_share', 'show_code_copy', 'show_author'] },
+  { title: '社交链接', hint: '填写完整链接后显示在页脚，留空则隐藏。', keys: ['social_github', 'social_email', 'social_weibo', 'social_x'] },
 ];
 
 
@@ -300,14 +322,29 @@ function cookieHeader(token: string): string {
   return `${COOKIE_NAME}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`;
 }
 
-function publicPost(row: PostRow, withContent = false) {
-  let tags: string[] = [];
+/** 解析文章标签：优先按 JSON 数组解析，兼容旧的逗号分隔格式 */
+function parseTags(raw: string): string[] {
   try {
-    const parsed = JSON.parse(row.tags || '[]');
-    if (Array.isArray(parsed)) tags = parsed.map((t) => String(t));
+    const parsed = JSON.parse(raw || '[]');
+    if (Array.isArray(parsed)) return parsed.map((t) => String(t));
   } catch {
-    tags = String(row.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+    /* 落到逗号分隔分支 */
   }
+  return String(raw || '').split(',').map((t) => t.trim()).filter(Boolean);
+}
+
+/** XML 文本转义，用于 RSS / sitemap */
+function escapeXml(str: string): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function publicPost(row: PostRow, withContent = false) {
+  const tags = parseTags(row.tags);
   const base = {
     id: row.id,
     slug: row.slug,
@@ -317,6 +354,7 @@ function publicPost(row: PostRow, withContent = false) {
     tags,
     readTime: row.read_time,
     published: Boolean(row.published),
+    pinned: Boolean(row.pinned),
     views: row.views,
     coverImage: row.cover_image || '',
     wordCount: row.word_count || 0,
@@ -554,12 +592,150 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return new Response(ranged.body, { status: 206, headers: baseHeaders });
     }
 
-    // GET /api/posts —— 已发布文章列表
+    // GET /api/posts —— 已发布文章列表（置顶优先，其次按时间倒序）
     if (segments.length === 1 && segments[0] === 'posts' && method === 'GET') {
       const { results } = await env.DB.prepare(
-        'SELECT * FROM posts WHERE published = 1 ORDER BY created_at DESC'
+        'SELECT * FROM posts WHERE published = 1 ORDER BY pinned DESC, created_at DESC'
       ).all();
       return json({ ok: true, posts: (results as PostRow[]).map((r) => publicPost(r)) });
+    }
+
+    // GET /api/posts/related/:slug —— 相关文章（按共同标签数量排序）
+    if (segments.length === 3 && segments[0] === 'posts' && segments[1] === 'related' && method === 'GET') {
+      const slug = decodeURIComponent(segments[2]);
+      const current = await env.DB.prepare('SELECT * FROM posts WHERE slug = ?')
+        .bind(slug).first<PostRow>();
+      if (!current) return fail('文章不存在', 404);
+
+      const { results } = await env.DB.prepare(
+        'SELECT * FROM posts WHERE published = 1 AND slug != ? ORDER BY pinned DESC, created_at DESC LIMIT 40'
+      ).bind(slug).all();
+
+      const currentTags = new Set(parseTags(current.tags));
+      const scored = (results as PostRow[])
+        .map((r) => {
+          const t = parseTags(r.tags);
+          const shared = t.filter((x) => currentTags.has(x)).length;
+          const sameCat = r.category && r.category === current.category ? 1 : 0;
+          return { row: r, score: shared * 2 + sameCat };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score || (b.row.created_at > a.row.created_at ? 1 : -1))
+        .slice(0, 4)
+        .map((x) => publicPost(x.row));
+
+      // 标签匹配不足时，用最新文章兜底，保证推荐位不空
+      const fallback = scored.length ? scored : (results as PostRow[])
+        .slice(0, 3).map((r) => publicPost(r));
+      return json({ ok: true, posts: fallback });
+    }
+
+    // GET /api/search?q= —— 标题 / 摘要 / 正文 / 标签 全文搜索
+    if (segments.length === 1 && segments[0] === 'search' && method === 'GET') {
+      const q = (new URL(request.url).searchParams.get('q') || '').trim();
+      if (!q) return json({ ok: true, posts: [], query: '' });
+      const { results } = await env.DB.prepare(
+        `SELECT * FROM posts WHERE published = 1 AND (
+           title LIKE ?1 OR excerpt LIKE ?1 OR content LIKE ?1 OR category LIKE ?1 OR tags LIKE ?1
+         ) ORDER BY pinned DESC, created_at DESC LIMIT 50`
+      ).bind(`%${q}%`).all();
+      const hits = (results as PostRow[]).map((r) => {
+        const p = publicPost(r);
+        const pTags = parseTags(r.tags);
+        const lower = q.toLowerCase();
+        const hitTag = pTags.find((t) => t.toLowerCase().includes(lower));
+
+        // 命中片段：优先从正文里截取关键词周边文本；摘要次之
+        // 清洗顺序很重要：先去代码块 / 表格行，再去列表与标题符号，
+        // 否则摘要里会残留「| 用法 | 存储 |」这类表格竖线。
+        const plain = (r.content || '')
+          .replace(/```[\s\S]*?```/g, ' ')        // 代码块
+          .replace(/^\s*\|.*\|?\s*$/gm, ' ')      // Markdown 表格行
+          .replace(/^\s*#{1,6}\s+/gm, '')         // 标题符号
+          .replace(/^\s*[-*+]\s+/gm, '')         // 无序列表符号
+          .replace(/^\s*\d+\.\s+/gm, '')         // 有序列表符号
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')  // 图片
+          .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')// 链接只保留文字
+          .replace(/[*`>]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const src = plain || String(r.excerpt || '').replace(/\s+/g, ' ').trim();
+        const idx = src.toLowerCase().indexOf(lower);
+
+        let snippet = '';
+        if (idx >= 0) {
+          const from = Math.max(0, idx - 40);
+          snippet = (from > 0 ? '…' : '') + src.slice(from, from + 160).trim() + '…';
+        } else {
+          // 正文里找不到（关键词只命中标签、或命中的是被清洗掉的表格行）→ 用摘要兜底
+          snippet = (r.excerpt || '').trim();
+        }
+        return { ...p, snippet, matchedTag: hitTag || '' };
+      });
+      return json({ ok: true, posts: hits, query: q });
+    }
+
+    // GET /api/rss.xml —— RSS 2.0 订阅源
+    if (segments.length === 1 && segments[0] === 'rss.xml' && method === 'GET') {
+      const { results } = await env.DB.prepare(
+        'SELECT * FROM posts WHERE published = 1 ORDER BY pinned DESC, created_at DESC LIMIT 50'
+      ).all();
+      const { results: settingRows } = await env.DB.prepare('SELECT key, value FROM settings').all();
+      const cfg: Record<string, string> = { ...DEFAULT_SETTINGS };
+      for (const r of settingRows as { key: string; value: string }[]) {
+        if (r.key in DEFAULT_SETTINGS) cfg[r.key] = r.value;
+      }
+      const origin = new URL(request.url).origin;
+      const siteTitle = cfg.site_title || cfg.site_name || '博客';
+      const desc = cfg.site_meta_description || '';
+      const items = (results as PostRow[]).map((r) => {
+        const link = `${origin}/post.html?slug=${encodeURIComponent(r.slug)}`;
+        const pubDate = new Date(r.created_at).toUTCString();
+        const body = (r.excerpt || '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] as string));
+        return `    <item>
+      <title>${escapeXml(r.title)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="true">${escapeXml(link)}</guid>
+      <pubDate>${pubDate}</pubDate>
+      <description>${body}</description>
+    </item>`;
+      }).join('\n');
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>${escapeXml(siteTitle)}</title>
+    <link>${escapeXml(origin)}</link>
+    <description>${escapeXml(desc)}</description>
+    <language>zh-CN</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+    <atom:link href="${escapeXml(origin)}/api/rss.xml" rel="self" type="application/rss+xml"/>
+${items}
+  </channel>
+</rss>`;
+      return new Response(xml, {
+        headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=600' },
+      });
+    }
+
+    // GET /api/sitemap.xml —— 站点地图
+    if (segments.length === 1 && segments[0] === 'sitemap.xml' && method === 'GET') {
+      const { results } = await env.DB.prepare(
+        'SELECT slug, updated_at, created_at FROM posts WHERE published = 1 ORDER BY created_at DESC'
+      ).all();
+      const origin = new URL(request.url).origin;
+      const staticPaths = ['/', '/archive', '/tags', '/about', '/search'];
+      const urls = staticPaths.map((p) => `  <url><loc>${escapeXml(origin + p)}</loc><changefreq>weekly</changefreq></url>`)
+        .concat((results as { slug: string; updated_at: string }[]).map((r) => {
+          const loc = `${origin}/post.html?slug=${encodeURIComponent(r.slug)}`;
+          return `  <url><loc>${escapeXml(loc)}</loc><lastmod>${new Date(r.updated_at || r.created_at).toISOString().slice(0, 10)}</lastmod></url>`;
+        })).join('\n');
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls}
+</urlset>`;
+      return new Response(xml, {
+        headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+      });
     }
 
     // GET /api/posts/:slug —— 文章详情 + 浏览量自增
@@ -786,8 +962,8 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         if (exist) return fail('slug 已存在', 409);
         const now = new Date().toISOString();
         await env.DB.prepare(
-          `INSERT INTO posts (slug, title, excerpt, content, category, tags, read_time, published, views, cover_image, word_count, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+          `INSERT INTO posts (slug, title, excerpt, content, category, tags, read_time, published, pinned, views, cover_image, word_count, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
         ).bind(
           slug,
           title,
@@ -797,6 +973,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           JSON.stringify(Array.isArray(b.tags) ? b.tags : []),
           Number(b.readTime) || 5,
           b.published ? 1 : 0,
+          b.pinned ? 1 : 0,
           String(b.coverImage || ''),
           countWords(content),
           now,
@@ -817,7 +994,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
         const dup = await env.DB.prepare('SELECT id FROM posts WHERE slug = ? AND id != ?').bind(slug, id).first();
         if (dup) return fail('slug 已被其他文章占用', 409);
         await env.DB.prepare(
-          `UPDATE posts SET slug=?, title=?, excerpt=?, content=?, category=?, tags=?, read_time=?, published=?, cover_image=?, word_count=?, updated_at=?
+          `UPDATE posts SET slug=?, title=?, excerpt=?, content=?, category=?, tags=?, read_time=?, published=?, pinned=?, cover_image=?, word_count=?, updated_at=?
            WHERE id=?`
         ).bind(
           slug,
@@ -828,6 +1005,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
           b.tags !== undefined ? JSON.stringify(Array.isArray(b.tags) ? b.tags : []) : existing.tags,
           b.readTime !== undefined ? Number(b.readTime) || 5 : existing.read_time,
           b.published !== undefined ? (b.published ? 1 : 0) : existing.published,
+          b.pinned !== undefined ? (b.pinned ? 1 : 0) : (existing.pinned || 0),
           b.coverImage !== undefined ? String(b.coverImage) : (existing.cover_image || ''),
           b.content !== undefined ? countWords(String(b.content)) : (existing.word_count || 0),
           new Date().toISOString(),
@@ -853,3 +1031,4 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     return fail(`服务器错误：${message}`, 500);
   }
 };
+{"path":"f3a9ad4cc1403c8b4d138bab1797e2c3b6b317b1","mode":"100644","type":"blob"}

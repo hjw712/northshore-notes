@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-setting="site_title">搜索 · 北岸随笔</title>
+  <meta name="description" content="搜索站内全部文章。" data-setting-attr="content:site_meta_description">
+  <meta name="robots" content="noindex, follow">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
+  <script>
+    (function () {
+      try {
+        var u = localStorage.getItem('nb-theme-user');
+        var d = localStorage.getItem('nb-theme-default');
+        var m = (u === 'light' || u === 'dark' || u === 'auto') ? u
+              : ((d === 'light' || d === 'dark' || d === 'auto') ? d : 'auto');
+        var e = m === 'auto'
+          ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : m;
+        var r = document.documentElement;
+        r.setAttribute('data-theme', e);
+        r.setAttribute('data-theme-mode', m);
+        r.style.colorScheme = e;
+      } catch (err) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="site-header"></div>
+  <div id="site-drawer"></div>
+
+  <main class="shell">
+    <section class="page-head">
+      <span class="eyebrow">SEARCH</span>
+      <h1>搜索</h1>
+      <p>在标题、摘要、正文与标签中查找。也可以直接按 <kbd>/</kbd> 聚焦搜索框。</p>
+    </section>
+
+    <div class="search-box">
+      <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.4"/><path d="M10.6 10.6 14 14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <input type="search" class="search-input" id="search-input" placeholder="输入关键词…" autocomplete="off" aria-label="搜索文章">
+    </div>
+
+    <p class="search-meta" id="search-meta"></p>
+    <div class="search-results" id="search-results"></div>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/layout.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/ui.js?v=20261201-4"></script>
+  <script>
+    (async function () {
+      window.Layout.mount();
+      const settings = await window.BlogSettings.load();
+      window.Theme.init();
+      window.Layout.applySocials(settings);
+
+      const input = document.getElementById('search-input');
+      const meta = document.getElementById('search-meta');
+      const results = document.getElementById('search-results');
+      const flags = window.getDisplayFlags();
+
+      // 把关键词高亮出来（先转义，避免 XSS）
+      function highlight(text, q) {
+        const safe = window.escapeHtml(text);
+        if (!q) return safe;
+        const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return safe.replace(new RegExp(esc, 'gi'), function (m) { return '<mark>' + m + '</mark>'; });
+      }
+
+      async function run(q) {
+        q = String(q || '').trim();
+        if (!q) {
+          meta.textContent = '输入关键词开始搜索。';
+          results.innerHTML = '';
+          return;
+        }
+        meta.textContent = '搜索中…';
+        results.innerHTML = '<div class="loading">正在搜索…</div>';
+        try {
+          const data = await BlogAPI.apiGet('/search?q=' + encodeURIComponent(q));
+          const list = data.posts || [];
+          meta.textContent = list.length
+            ? '找到 ' + list.length + ' 篇与「' + q + '」相关的文章'
+            : '没有找到与「' + q + '」相关的文章';
+
+          if (!list.length) {
+            results.innerHTML = '<div class="empty-state">换个关键词试试，或者<a href="/archive.html">浏览全部文章</a>。</div>';
+            return;
+          }
+          results.innerHTML = list.map(function (p) {
+            const excerpt = p.snippet || p.excerpt || '';
+            return '<article class="search-hit">' +
+              '<div class="post-meta">' + window.buildMeta(p, { flags }) + '</div>' +
+              '<h3><a href="' + window.postHref(p) + '">' + highlight(p.title, q) + '</a></h3>' +
+              (excerpt ? '<p>' + highlight(excerpt, q) + '</p>' : '') +
+              '</article>';
+          }).join('');
+        } catch (e) {
+          meta.textContent = '搜索失败';
+          results.innerHTML = '<div class="empty-state">搜索出错：' + window.escapeHtml(e.message) + '</div>';
+        }
+      }
+
+      // 输入防抖
+      let timer = null;
+      input.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          run(input.value);
+          const u = new URL(location.href);
+          if (input.value.trim()) u.searchParams.set('q', input.value.trim());
+          else u.searchParams.delete('q');
+          history.replaceState(null, '', u);
+        }, 250);
+      });
+
+      // 支持 ?q= 直接进入
+      const initial = new URLSearchParams(location.search).get('q');
+      if (initial) {
+        input.value = initial;
+        run(initial);
+      } else {
+        meta.textContent = '输入关键词开始搜索。';
+      }
+      input.focus();
+    })();
+  </script>
+</body>
+</html>
+{"path":"fcf5093f5726c3791a0f8d877f23270caf078f78","mode":"100644","type":"blob"}

@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS posts (
   tags        TEXT NOT NULL DEFAULT '[]',
   read_time   INTEGER NOT NULL DEFAULT 5,
   published   INTEGER NOT NULL DEFAULT 1,
+  pinned      INTEGER NOT NULL DEFAULT 0,
   views       INTEGER NOT NULL DEFAULT 0,
   cover_image TEXT NOT NULL DEFAULT '',
   word_count  INTEGER NOT NULL DEFAULT 0,
@@ -45,3 +46,4 @@ CREATE TABLE IF NOT EXISTS media (
 
 CREATE INDEX IF NOT EXISTS idx_media_created ON media(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_media_kind ON media(kind);
+{"path":"f9b050db831725a8666cf6b5c4a344db6ffc67b0","mode":"100644","type":"blob"}

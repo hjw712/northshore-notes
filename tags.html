@@ -5,10 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-setting="site_title">标签 · 北岸随笔</title>
   <meta name="description" content="按主题浏览全部文章。" data-setting-attr="content:tags_desc">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-2">
+  <link rel="alternate" type="application/rss+xml" title="RSS 订阅" href="/api/rss.xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
   <script>
-    // 首帧前确定主题，避免深色模式下的白屏闪烁。
-    // 优先级与 assets/js/theme.js 一致：用户显式选择 > 站点默认（本地缓存） > 系统偏好。
     (function () {
       try {
         var u = localStorage.getItem('nb-theme-user');
@@ -27,64 +26,105 @@
   </script>
 </head>
 <body>
-  <div class="container">
-    <header class="site-header">
-      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
-      <nav class="nav">
-        <a href="/" data-setting="nav_home">首页</a>
-        <a href="/archive.html" data-setting="nav_archive">归档</a>
-        <a class="active" href="/tags.html" data-setting="nav_tags">标签</a>
-        <a href="/about.html" data-setting="nav_about">关于</a>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
-        </button>
-      </nav>
-    </header>
+  <div id="site-header"></div>
+  <div id="site-drawer"></div>
 
+  <main class="shell">
     <section class="page-head">
+      <span class="eyebrow">TAGS</span>
       <h1 data-setting="tags_title">标签</h1>
       <p data-setting="tags_desc">按主题浏览全部文章。</p>
     </section>
 
-    <main class="post-feed" id="tag-list">
-      <div class="loading">正在加载…</div>
-    </main>
+    <section>
+      <h2 class="section-title">全部标签</h2>
+      <div class="tag-cloud-lg" id="tag-cloud">
+        <div class="loading">正在加载标签…</div>
+      </div>
+      <p class="muted tag-hint" id="tag-hint">点击上方任意标签，查看该主题下的文章；也可以直接访问 <code>/tags.html#标签名</code>。</p>
+    </section>
 
-    <footer class="site-footer">
-      <span data-setting="footer_left">© 2026 北岸随笔</span>
-      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
-    </footer>
-  </div>
+    <section class="tag-posts" id="tag-section" hidden>
+      <h2 class="section-title" id="tag-title">标签下的文章</h2>
+      <div class="latest-grid" id="tag-posts"></div>
+    </section>
+  </main>
 
-  <script src="/assets/js/theme.js?v=20261201-2"></script>
-  <script src="/assets/js/api.js?v=20261201-2"></script>
-  <script src="/assets/js/md.js?v=20261201-2"></script>
-  <script src="/assets/js/site.js?v=20261201-2"></script>
-  <script src="/assets/js/settings.js?v=20261201-2"></script>
+  <div id="site-footer"></div>
+
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/layout.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/ui.js?v=20261201-4"></script>
   <script>
     (async function () {
-      await window.BlogSettings.load();
+      window.Layout.mount();
+      const settings = await window.BlogSettings.load();
       window.Theme.init();
-      const box = document.getElementById('tag-list');
+      window.Layout.applySocials(settings);
+      const cloud = document.getElementById('tag-cloud');
+
       try {
         const { posts } = await BlogAPI.apiGet('/posts');
-        const map = {};
-        posts.forEach((p) => (p.tags || []).forEach((t) => (map[t] = map[t] || []).push(p)));
-        const keys = Object.keys(map).sort((a, b) => map[b].length - map[a].length);
-        if (!keys.length) {
-          box.innerHTML = '<div class="empty-state">暂无标签。</div>';
+        const stats = window.collectStats(posts);
+        const flags = window.getDisplayFlags();
+
+        // 标签云：按文章数从多到少
+        const tags = Object.keys(stats.tagCounts).sort(function (a, b) {
+          return stats.tagCounts[b] - stats.tagCounts[a];
+        });
+
+        if (!tags.length) {
+          cloud.innerHTML = '<p class="muted">还没有标签。</p>';
           return;
         }
-        box.innerHTML = keys.map((t) => `
-          <h2 class="group-title" id="${encodeURIComponent(t)}">${window.escapeHtml(t)}<span>${map[t].length} 篇</span></h2>
-          ${map[t].map((p) => window.renderPostEntry(p, { showCover: false, titleTag: 'h3' })).join('')}
-        `).join('');
+
+        cloud.innerHTML = tags.map(function (t) {
+          return '<a class="tag" data-tag="' + window.tagIndex(t) + '" href="#' + encodeURIComponent(t) + '" ' +
+            'data-tag-name="' + window.escapeHtml(t) + '">' + window.escapeHtml(t) +
+            '<span class="tag-count">' + stats.tagCounts[t] + '</span></a>';
+        }).join('');
+
+        // 点击标签 → 列出该标签下的文章
+        function showTag(name) {
+          const list = posts.filter(function (p) {
+            return (p.tags || []).indexOf(name) >= 0 || p.category === name;
+          });
+          const section = document.getElementById('tag-section');
+          const title = document.getElementById('tag-title');
+          const box = document.getElementById('tag-posts');
+          section.hidden = false;
+          const hint = document.getElementById('tag-hint');
+          if (hint) hint.hidden = true;
+          title.textContent = '「' + name + '」· ' + list.length + ' 篇';
+          box.innerHTML = list.length
+            ? list.map(function (p, i) { return window.renderPostRow(p, { index: i + 1, flags }); }).join('')
+            : '<div class="empty-state">这个标签下还没有文章。</div>';
+          section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        cloud.addEventListener('click', function (e) {
+          const a = e.target.closest('[data-tag-name]');
+          if (!a) return;
+          e.preventDefault();
+          const name = a.getAttribute('data-tag-name');
+          history.replaceState(null, '', '#' + encodeURIComponent(name));
+          showTag(name);
+        });
+
+        // 支持直接访问 #标签 的深链接
+        const hash = decodeURIComponent(location.hash.replace(/^#/, ''));
+        if (hash && tags.indexOf(hash) >= 0) {
+          showTag(hash);
+        }
       } catch (e) {
-        box.innerHTML = '<div class="empty-state">加载失败：' + window.escapeHtml(e.message) + '</div>';
+        cloud.innerHTML = '<p class="empty-state">标签加载失败：' + window.escapeHtml(e.message) + '</p>';
       }
     })();
   </script>
 </body>
 </html>
+{"path":"a9dd83ed3d05513d3384705e85feef00c016abf4","mode":"100644","type":"blob"}

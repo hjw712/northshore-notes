@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>管理后台 · 北岸随笔</title>
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-2">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
   <script>
     // 首帧前确定主题，避免深色模式下的白屏闪烁。
     (function () {
@@ -23,21 +23,26 @@
       } catch (err) {}
     })();
   </script>
-  <link rel="stylesheet" href="/assets/css/admin.css?v=20261201-2">
+  <link rel="stylesheet" href="/assets/css/admin.css?v=20261201-4">
 </head>
 <body>
   <div class="container">
     <header class="site-header">
-      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
-      <nav class="nav">
-        <a href="/">查看站点</a>
-        <a href="/admin.html" class="active">管理后台</a>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换主题">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
-        </button>
-      </nav>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;height:100%;">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">N</span>
+          <span class="brand-text" data-setting="site_name">北岸随笔</span>
+        </a>
+        <nav class="nav">
+          <a href="/">查看站点</a>
+          <a href="/admin.html" class="active">管理后台</a>
+          <button class="theme-toggle icon-btn" id="theme-toggle" type="button" aria-label="切换主题">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
+          </button>
+        </nav>
+      </div>
     </header>
 
     <!-- 登录面板 -->
@@ -142,6 +147,8 @@
               <input data-setting-key="nav_tags" placeholder="标签"></label>
             <label class="field field-nav"><span>关于</span>
               <input data-setting-key="nav_about" placeholder="关于"></label>
+            <label class="field field-nav"><span>搜索</span>
+              <input data-setting-key="nav_search" placeholder="搜索"></label>
           </div>
         </div>
 
@@ -276,7 +283,7 @@
 
         <div class="settings-group">
           <h2 class="settings-group-title">显示选项</h2>
-          <p class="settings-group-hint">控制列表中是否显示浏览量与阅读时长。</p>
+          <p class="settings-group-hint">控制列表中是否显示浏览量、阅读时长与文章页的各项功能。</p>
           <div class="field-row">
             <label class="field field-sm"><span>显示浏览量</span>
               <select data-setting-key="show_view_count">
@@ -290,6 +297,55 @@
                 <option value="off">隐藏</option>
               </select>
             </label>
+            <label class="field field-sm"><span>显示作者署名</span>
+              <select data-setting-key="show_author">
+                <option value="on">显示</option>
+                <option value="off">隐藏</option>
+              </select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label class="field field-sm"><span>显示文章目录</span>
+              <select data-setting-key="show_toc">
+                <option value="on">显示</option>
+                <option value="off">隐藏</option>
+              </select>
+            </label>
+            <label class="field field-sm"><span>显示相关推荐</span>
+              <select data-setting-key="show_related">
+                <option value="on">显示</option>
+                <option value="off">隐藏</option>
+              </select>
+            </label>
+            <label class="field field-sm"><span>显示分享按钮</span>
+              <select data-setting-key="show_share">
+                <option value="on">显示</option>
+                <option value="off">隐藏</option>
+              </select>
+            </label>
+            <label class="field field-sm"><span>显示代码复制</span>
+              <select data-setting-key="show_code_copy">
+                <option value="on">显示</option>
+                <option value="off">隐藏</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">社交链接</h2>
+          <p class="settings-group-hint">填写完整链接后显示在页脚，留空则隐藏。</p>
+          <div class="field-row">
+            <label class="field field-sm"><span>GitHub</span>
+              <input data-setting-key="social_github" placeholder="https://github.com/username"></label>
+            <label class="field field-sm"><span>邮箱</span>
+              <input data-setting-key="social_email" placeholder="hello@example.com"></label>
+          </div>
+          <div class="field-row">
+            <label class="field field-sm"><span>微博</span>
+              <input data-setting-key="social_weibo" placeholder="https://weibo.com/u/123456"></label>
+            <label class="field field-sm"><span>X（Twitter）</span>
+              <input data-setting-key="social_x" placeholder="https://x.com/username"></label>
           </div>
         </div>
       </form>
@@ -323,6 +379,9 @@
         <div id="cover-preview" class="cover-preview"><span class="cover-empty">未设置封面图</span></div>
         <label class="field checkbox-field">
           <input type="checkbox" id="f-published" checked><span>立即发布</span>
+        </label>
+        <label class="field checkbox-field">
+          <input type="checkbox" id="f-pinned"><span>置顶到首页精选</span>
         </label>
         <label class="field">
           <span>正文（支持 Markdown）</span>
@@ -362,12 +421,13 @@
     </div>
   </div>
 
-  <script src="/assets/js/theme.js?v=20261201-2"></script>
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
   <script>window.Theme.init();</script>
-  <script src="/assets/js/api.js?v=20261201-2"></script>
-  <script src="/assets/js/md.js?v=20261201-2"></script>
-  <script src="/assets/js/site.js?v=20261201-2"></script>
-  <script src="/assets/js/settings.js?v=20261201-2"></script>
-  <script src="/assets/js/admin.js?v=20261201-2"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/admin.js?v=20261201-4"></script>
 </body>
 </html>
+{"path":"ad7464eef5d2c40c4f83d6feb577d82dcb3c9928","mode":"100644","type":"blob"}

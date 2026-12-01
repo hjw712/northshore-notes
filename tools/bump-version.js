@@ -15,7 +15,16 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const HTML_FILES = ['index.html', 'post.html', 'archive.html', 'tags.html', 'about.html', 'admin.html'];
+const HTML_FILES = [
+  'index.html',
+  'post.html',
+  'archive.html',
+  'tags.html',
+  'search.html',
+  'about.html',
+  '404.html',
+  'admin.html',
+];
 
 /** 需要打版本戳的资源路径前缀 */
 const ASSET_RE = /((?:src|href)=")(\/assets\/[^"?]+)(\?v=[^"]*)?(")/g;
@@ -84,3 +93,4 @@ if (arg === '--check') {
   console.log(`设置资源版本号为 ${stamp}\n`);
   stampAll(stamp, false);
 }
+{"path":"fce7f189232ac6349814f8910c52d3aa047e79f8","mode":"100644","type":"blob"}

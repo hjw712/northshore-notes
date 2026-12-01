@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-setting="site_title">北岸随笔 · 把思考写下来</title>
   <meta name="description" content="关于技术、产品与日常的长期记录。" data-setting-attr="content:site_meta_description">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-2">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="北岸随笔" data-setting-attr="content:site_title">
+  <meta property="og:description" content="关于技术、产品与日常的长期记录。" data-setting-attr="content:site_meta_description">
+  <link rel="alternate" type="application/rss+xml" title="RSS 订阅" href="/api/rss.xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
   <script>
     // 首帧前确定主题，避免深色模式下的白屏闪烁。
     // 优先级与 assets/js/theme.js 一致：用户显式选择 > 站点默认（本地缓存） > 系统偏好。
@@ -27,93 +31,84 @@
   </script>
 </head>
 <body>
-  <div class="container">
-    <header class="site-header">
-      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
-      <nav class="nav">
-        <a class="active" href="/" data-setting="nav_home">首页</a>
-        <a href="/archive.html" data-setting="nav_archive">归档</a>
-        <a href="/tags.html" data-setting="nav_tags">标签</a>
-        <a href="/about.html" data-setting="nav_about">关于</a>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
-        </button>
-      </nav>
-    </header>
+  <div id="site-header"></div>
+  <div id="site-drawer"></div>
 
+  <main class="shell">
+    <!-- 首屏 -->
     <section class="hero">
-      <div class="eyebrow" data-setting="home_eyebrow">TECH · LIFE · NOTES</div>
-      <h1 data-setting="home_title">把思考写下来，让时间给出答案</h1>
-      <p data-setting="home_desc">关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。</p>
-      <p class="hero-byline" id="hero-byline" hidden></p>
-      <div class="hero-stats" id="hero-stats" hidden>
-        <span class="hero-stat"><b id="stat-posts">0</b> 篇文章</span>
-        <span class="hero-stat"><b id="stat-views">0</b> 次浏览</span>
-        <span class="hero-stat"><b id="stat-tags">0</b> 个标签</span>
-        <span class="hero-stat"><b id="stat-years">0</b> 年记录</span>
+      <div class="grid">
+        <div class="hero-copy">
+          <span class="eyebrow" data-setting="home_eyebrow">TECH · LIFE · NOTES</span>
+          <h1 class="display hero-title" data-setting="home_title">把思考写下来，让时间给出答案</h1>
+          <p class="lede" data-setting="home_desc">关于技术、产品与日常的长期记录。不追热点，只留下经得起回看的内容。</p>
+          <div class="hero-meta">
+            <p class="hero-byline" id="hero-byline" hidden></p>
+          </div>
+        </div>
+        <div class="hero-stats" id="hero-stats" hidden>
+          <div class="hero-stat"><b id="stat-posts">0</b><span>篇文章</span></div>
+          <div class="hero-stat"><b id="stat-views">0</b><span>次浏览</span></div>
+          <div class="hero-stat"><b id="stat-tags">0</b><span>个标签</span></div>
+          <div class="hero-stat"><b id="stat-years">0</b><span>年记录</span></div>
+        </div>
       </div>
     </section>
 
-    <div class="layout">
-      <main class="post-feed" id="post-list">
+    <!-- 主内容 + 侧栏 -->
+    <div class="grid">
+      <div id="post-list" style="grid-column: span 8;">
         <div class="loading">正在加载文章…</div>
-      </main>
-
-      <aside class="sidebar">
-        <div class="widget">
-          <h3 class="widget-title" data-setting="home_about_title">关于</h3>
+      </div>
+      <aside class="side">
+        <div class="side-block">
+          <h3 data-setting="home_about_title">关于</h3>
           <p data-setting="home_about_text">一个记录长期思考的地方。写给未来的自己，也写给恰好路过的人。</p>
         </div>
-        <div class="widget">
-          <h3 class="widget-title" data-setting="home_tags_title">标签</h3>
+        <div class="side-block">
+          <h3 data-setting="home_tags_title">标签</h3>
           <div class="tag-cloud" id="side-tags"></div>
         </div>
-        <div class="widget">
-          <h3 class="widget-title" data-setting="home_archive_title">归档</h3>
+        <div class="side-block">
+          <h3 data-setting="home_archive_title">归档</h3>
           <div class="archive-list" id="side-archive"></div>
+        </div>
+        <div class="side-block">
+          <h3 data-setting="home_subscribe_title">订阅</h3>
+          <p data-setting="home_subscribe_text">新文章发布时通过 RSS 订阅，不错过任何更新。</p>
+          <a class="text-link" href="/api/rss.xml" style="margin-top:12px;">
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="4" cy="12" r="1.5" fill="currentColor"/><path d="M2.6 7.4a6 6 0 0 1 6 6M2.6 3.2a10.2 10.2 0 0 1 10.2 10.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            RSS 订阅
+          </a>
         </div>
       </aside>
     </div>
+  </main>
 
-    <footer class="site-footer">
-      <span data-setting="footer_left">© 2026 北岸随笔</span>
-      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
-    </footer>
-  </div>
+  <div id="site-footer"></div>
 
-  <script src="/assets/js/theme.js?v=20261201-2"></script>
-  <script src="/assets/js/api.js?v=20261201-2"></script>
-  <script src="/assets/js/md.js?v=20261201-2"></script>
-  <script src="/assets/js/site.js?v=20261201-2"></script>
-  <script src="/assets/js/settings.js?v=20261201-2"></script>
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/layout.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/ui.js?v=20261201-4"></script>
   <script>
     (async function () {
+      window.Layout.mount();
       const settings = await window.BlogSettings.load();
       window.Theme.init();
+      window.Layout.applySocials(settings);
       try {
         const { posts } = await BlogAPI.apiGet('/posts');
-        renderPostList(document.getElementById('post-list'), posts);
-        renderSidebar(posts);
+        renderHome(document.getElementById('post-list'), posts);
 
-        // 首屏统计与署名
+        // 首屏署名
         const byline = document.getElementById('hero-byline');
         if (byline && settings && settings.home_author) {
           byline.textContent = '作者：' + settings.home_author;
           byline.hidden = false;
-        }
-        const stats = document.getElementById('hero-stats');
-        if (stats && posts.length) {
-          const views = posts.reduce((sum, p) => sum + (p.views || 0), 0);
-          const tagSet = new Set();
-          posts.forEach((p) => (p.tags || []).forEach((t) => tagSet.add(t)));
-          const years = new Set(posts.map((p) => new Date(p.createdAt).getFullYear()));
-          document.getElementById('stat-posts').textContent = posts.length;
-          document.getElementById('stat-views').textContent = views;
-          document.getElementById('stat-tags').textContent = tagSet.size;
-          document.getElementById('stat-years').textContent = years.size;
-          stats.hidden = false;
         }
       } catch (e) {
         document.getElementById('post-list').innerHTML =
@@ -123,3 +118,4 @@
   </script>
 </body>
 </html>
+{"path":"41f9fc3d53334e22da200305599d48270605d401","mode":"100644","type":"blob"}

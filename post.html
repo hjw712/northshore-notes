@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-setting="site_title">文章 · 北岸随笔</title>
   <meta name="description" content="关于技术、产品与日常的长期记录。" data-setting-attr="content:site_meta_description">
-  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-2">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="北岸随笔" data-setting-attr="content:site_title">
+  <link rel="alternate" type="application/rss+xml" title="RSS 订阅" href="/api/rss.xml">
+  <link rel="stylesheet" href="/assets/css/style.css?v=20261201-4">
   <script>
-    // 首帧前确定主题，避免深色模式下的白屏闪烁。
-    // 优先级与 assets/js/theme.js 一致：用户显式选择 > 站点默认（本地缓存） > 系统偏好。
     (function () {
       try {
         var u = localStorage.getItem('nb-theme-user');
@@ -28,78 +29,162 @@
 </head>
 <body>
   <div class="reading-progress" id="reading-progress"></div>
-  <div class="container">
-    <header class="site-header">
-      <a class="brand" href="/" data-setting="site_name">北岸随笔</a>
-      <nav class="nav">
-        <a href="/" data-setting="nav_home">首页</a>
-        <a href="/archive.html" data-setting="nav_archive">归档</a>
-        <a href="/tags.html" data-setting="nav_tags">标签</a>
-        <a href="/about.html" data-setting="nav_about">关于</a>
-        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深色模式">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-sun"><circle cx="8" cy="8" r="3.1" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.4v1.5M8 13.1v1.5M1.4 8h1.5M13.1 8h1.5M3.3 3.3l1 1M11.7 11.7l1 1M12.7 3.3l-1 1M4.3 11.7l-1 1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-moon"><path d="M13.6 9.6A5.9 5.9 0 0 1 6.4 2.4a5.9 5.9 0 1 0 7.2 7.2Z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="icon-auto"><circle cx="8" cy="8" r="6.4" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.6a6.4 6.4 0 0 0 0 12.8Z" fill="currentColor"/></svg>
-        </button>
-      </nav>
-    </header>
+  <div id="site-header"></div>
+  <div id="site-drawer"></div>
 
+  <main class="shell">
     <article class="article" id="article">
       <div class="loading">正在加载文章…</div>
     </article>
+  </main>
 
-    <footer class="site-footer">
-      <span data-setting="footer_left">© 2026 北岸随笔</span>
-      <span data-setting="footer_right">由 Cloudflare Pages 提供托管</span>
-    </footer>
-  </div>
+  <div id="site-footer"></div>
 
-  <script src="/assets/js/theme.js?v=20261201-2"></script>
-  <script src="/assets/js/api.js?v=20261201-2"></script>
-  <script src="/assets/js/md.js?v=20261201-2"></script>
-  <script src="/assets/js/site.js?v=20261201-2"></script>
-  <script src="/assets/js/settings.js?v=20261201-2"></script>
+  <script src="/assets/js/theme.js?v=20261201-4"></script>
+  <script src="/assets/js/api.js?v=20261201-4"></script>
+  <script src="/assets/js/md.js?v=20261201-4"></script>
+  <script src="/assets/js/site.js?v=20261201-4"></script>
+  <script src="/assets/js/layout.js?v=20261201-4"></script>
+  <script src="/assets/js/settings.js?v=20261201-4"></script>
+  <script src="/assets/js/ui.js?v=20261201-4"></script>
+  <script src="/assets/js/toc.js?v=20261201-4"></script>
   <script>
     (async function () {
+      window.Layout.mount();
       const settings = await window.BlogSettings.load();
       window.Theme.init();
+      window.Layout.applySocials(settings);
+
       const siteName = (settings && settings.site_name) || '北岸随笔';
       const slug = new URLSearchParams(location.search).get('slug');
       const box = document.getElementById('article');
-      if (!slug) { box.innerHTML = '<div class="empty-state">缺少文章标识。</div>'; return; }
+      if (!slug) {
+        box.innerHTML = '<div class="empty-state">缺少文章标识。</div>';
+        return;
+      }
+
+      const flags = window.getDisplayFlags();
+      const tocTitle = (settings && settings.post_toc_title) || '目录';
+      const relatedTitle = (settings && settings.post_related_title) || '相关文章';
+      const shareTitle = (settings && settings.post_share_title) || '分享';
+
       try {
         const { post } = await BlogAPI.apiGet('/posts/' + encodeURIComponent(slug));
         document.title = post.title + ' · ' + siteName;
 
-        const flags = {
-          showViewCount: !settings || settings.show_view_count !== 'off',
-          showReadTime: !settings || settings.show_read_time !== 'off',
-        };
-        const meta = [];
-        meta.push('<span class="meta-item">' + window.ICONS.calendar + window.escapeHtml(window.formatDateShort(post.createdAt)) + '</span>');
-        if (post.category) meta.push('<a class="meta-item" href="/tags.html#' + encodeURIComponent(post.category) + '">' + window.ICONS.folder + window.escapeHtml(post.category) + '</a>');
-        if (flags.showReadTime) meta.push('<span class="meta-item meta-read">' + window.ICONS.clock + window.escapeHtml(window.readTimeLabel(post)) + '</span>');
-        if (flags.showViewCount) meta.push('<span class="meta-item">' + window.ICONS.eye + '<span id="view-count">' + post.views + '</span> 次浏览</span>');
+        // SEO
+        const desc = post.excerpt || (settings && settings.site_meta_description) || '';
+        let metaDesc = document.querySelector('meta[name="description"]');
+        if (!metaDesc) {
+          metaDesc = document.createElement('meta');
+          metaDesc.setAttribute('name', 'description');
+          document.head.appendChild(metaDesc);
+        }
+        metaDesc.setAttribute('content', desc);
+        const ogTitle = document.querySelector('meta[property="og:title"]');
+        if (ogTitle) ogTitle.setAttribute('content', post.title);
+        let ogDesc = document.querySelector('meta[property="og:description"]');
+        if (!ogDesc) {
+          ogDesc = document.createElement('meta');
+          ogDesc.setAttribute('property', 'og:description');
+          document.head.appendChild(ogDesc);
+        }
+        ogDesc.setAttribute('content', desc);
 
         const backText = (settings && settings.post_back_text) || '← 返回首页';
         const cover = post.coverImage
           ? '<img class="article-cover" src="' + window.escapeHtml(post.coverImage) + '" alt="">'
           : '';
 
+        // 正文渲染时同时收集目录
+        const bodyHtml = window.renderMarkdown(post.content, { toc: true });
+        const tocItems = window.__mdToc || [];
+
+        const shareBlock = flags.showShare
+          ? '<div class="aside-block"><h4>' + window.escapeHtml(shareTitle) + '</h4><div class="share-row">' +
+            '<button type="button" class="share-btn" data-share="copy" aria-label="复制链接" title="复制链接">' + window.ICONS.copy + '</button>' +
+            '<a class="share-btn" data-share="weibo" href="#" target="_blank" rel="noopener noreferrer" aria-label="分享到微博" title="分享到微博">' + window.ICONS.weibo + '</a>' +
+            '<a class="share-btn" data-share="telegram" href="#" target="_blank" rel="noopener noreferrer" aria-label="分享到 Telegram" title="分享到 Telegram">' + window.ICONS.telegram + '</a>' +
+            '<a class="share-btn" data-share="x" href="#" target="_blank" rel="noopener noreferrer" aria-label="分享到 X" title="分享到 X">' + window.ICONS.x + '</a>' +
+            '</div></div>'
+          : '';
+
+        const tocBlock = flags.showToc && tocItems.length
+          ? '<nav class="toc" id="toc" aria-label="文章目录"><p class="toc-title">' + window.escapeHtml(tocTitle) + '</p></nav>'
+          : '';
+
+        // 三栏布局：目录 | 正文 | 侧栏（侧栏在窄屏隐藏）
         box.innerHTML =
           '<header class="article-header">' +
-            '<div class="post-meta">' + meta.join('<span class="meta-sep">·</span>') + '</div>' +
+            '<div class="post-meta">' + window.buildMeta(post, { flags }) + '</div>' +
             '<h1>' + window.escapeHtml(post.title) + '</h1>' +
             (post.excerpt ? '<p class="article-lead">' + window.escapeHtml(post.excerpt) + '</p>' : '') +
           '</header>' +
           cover +
-          '<div class="article-body">' + window.renderMarkdown(post.content) + '</div>' +
+          '<div class="article-layout">' +
+            '<div>' + tocBlock + '</div>' +
+            '<div class="article-body">' + bodyHtml + '</div>' +
+            '<aside class="article-aside">' + shareBlock + '</aside>' +
+          '</div>' +
           '<footer class="article-footer">' +
-            '<a class="back-link" href="/">' + window.ICONS.arrowLeft + window.escapeHtml(backText) + '</a>' +
-            '<div class="post-tags">' + window.renderTags(post.tags) + '</div>' +
-          '</footer>';
+            '<div class="article-tags-row">' +
+              '<span class="muted">标签</span>' +
+              window.renderTags(post.tags) +
+            '</div>' +
+            '<a class="back-link text-link" href="/">' + window.ICONS.arrowLeft + window.escapeHtml(backText) + '</a>' +
+          '</footer>' +
+          '<div id="post-nav-slot"></div>' +
+          '<div id="related-slot"></div>';
 
-        window.initReadingProgress();
+        // 目录初始化（依赖上面的 bodyHtml 已渲染）
+        if (flags.showToc && tocItems.length) window.TOC.init();
+
+        // 上一篇 / 下一篇
+        try {
+          const { posts } = await BlogAPI.apiGet('/posts');
+          const idx = posts.findIndex((p) => p.slug === post.slug);
+          const prev = idx > 0 ? posts[idx - 1] : null;
+          const next = idx >= 0 && idx < posts.length - 1 ? posts[idx + 1] : null;
+          if (prev || next) {
+            document.getElementById('post-nav-slot').innerHTML =
+              '<nav class="post-nav" aria-label="上下篇文章">' +
+                (prev
+                  ? '<a class="post-nav-link" href="' + window.postHref(prev) + '">' +
+                    '<span class="post-nav-label">' + window.ICONS.arrowLeft + '上一篇</span>' +
+                    '<span class="post-nav-title">' + window.escapeHtml(prev.title) + '</span></a>'
+                  : '<span></span>') +
+                (next
+                  ? '<a class="post-nav-link is-next" href="' + window.postHref(next) + '">' +
+                    '<span class="post-nav-label">下一篇' + window.ICONS.arrowRight + '</span>' +
+                    '<span class="post-nav-title">' + window.escapeHtml(next.title) + '</span></a>'
+                  : '<span></span>') +
+              '</nav>';
+          }
+        } catch (e) { /* 上下篇失败不影响正文阅读 */ }
+
+        // 相关文章
+        if (flags.showRelated) {
+          try {
+            const { posts: related } = await BlogAPI.apiGet('/posts/related/' + encodeURIComponent(slug));
+            if (related && related.length) {
+              document.getElementById('related-slot').innerHTML =
+                '<section class="related">' +
+                  '<h2 class="section-title">' + window.escapeHtml(relatedTitle) + '</h2>' +
+                  '<div class="related-grid">' +
+                    related.map(function (p) {
+                      // 卡片用 div 而不是 a：buildMeta 里含分类链接，
+                      // <a> 套 <a> 会被 HTML 解析器拆散，导致卡片结构错乱。
+                      // 整卡可点击由 .related-card h3 a::after 拉伸覆盖实现。
+                      return '<div class="related-card">' +
+                        '<div class="post-meta">' + window.buildMeta(p, { flags }) + '</div>' +
+                        '<h3><a href="' + window.postHref(p) + '">' + window.escapeHtml(p.title) + '</a></h3>' +
+                        '</div>';
+                    }).join('') +
+                  '</div>' +
+                '</section>';
+            }
+          } catch (e) { /* 推荐失败不影响正文阅读 */ }
+        }
       } catch (e) {
         box.innerHTML = '<div class="empty-state">文章加载失败：' + window.escapeHtml(e.message) + '</div>';
       }
@@ -107,3 +192,4 @@
   </script>
 </body>
 </html>
+{"path":"a92f6e83e8aef430d73370ba7b0385451cd7d6a7","mode":"100644","type":"blob"}
