@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS posts (
   published   INTEGER NOT NULL DEFAULT 1,
   views       INTEGER NOT NULL DEFAULT 0,
   cover_image TEXT NOT NULL DEFAULT '',
+  word_count  INTEGER NOT NULL DEFAULT 0,
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL
 );
