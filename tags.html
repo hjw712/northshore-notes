@@ -28,7 +28,7 @@
       <p data-setting="tags_desc">按主题浏览全部文章。</p>
     </section>
 
-    <main id="tag-list">
+    <main class="post-feed" id="tag-list">
       <div class="loading">正在加载…</div>
     </main>
 
@@ -59,22 +59,32 @@
         }
         box.innerHTML = keys.map((t) => `
           <h2 class="group-title" id="${encodeURIComponent(t)}">${window.escapeHtml(t)}<span>${map[t].length} 篇</span></h2>
-          ${map[t].map((p) => `
-            <article class="post-item">
-              <div>
+          ${map[t].map((p) => {
+            const cover = p.coverImage
+              ? `<a class="post-cover" href="${window.postHref(p)}"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></a>`
+              : '';
+            return `
+              <article class="post-entry">
+                ${cover}
                 <div class="post-meta">
                   <span class="meta-item">${window.ICONS.calendar}${window.escapeHtml(window.formatDateShort(p.createdAt))}</span>
-                  <span class="dot"></span>
-                  <span class="meta-item">${window.ICONS.folder}${window.escapeHtml(p.category)}</span>
-                  <span class="dot"></span>
+                  <span class="meta-sep">·</span>
+                  <a class="meta-item" href="/tags.html#${encodeURIComponent(p.category)}">${window.ICONS.folder}${window.escapeHtml(p.category)}</a>
+                  <span class="meta-sep">·</span>
+                  <span class="meta-item meta-read">${window.ICONS.clock}${window.escapeHtml(window.readTimeLabel(p))}</span>
+                  <span class="meta-sep">·</span>
                   <span class="meta-item">${window.ICONS.eye}${p.views} 次浏览</span>
                 </div>
                 <h3 class="post-title"><a href="${window.postHref(p)}">${window.escapeHtml(p.title)}</a></h3>
                 ${p.excerpt ? `<p class="post-excerpt">${window.escapeHtml(p.excerpt)}</p>` : ''}
-              </div>
-              ${p.coverImage ? `<div class="post-cover"><img src="${window.escapeHtml(p.coverImage)}" alt="" loading="lazy" decoding="async"></div>` : ''}
-            </article>
-          `).join('')}
+                <div class="post-foot">
+                  ${window.renderTags(p.tags)}
+                  <a class="read-more" href="${window.postHref(p)}">阅读更多</a>
+                </div>
+              </article>
+              <hr class="post-sep">
+            `;
+          }).join('')}
         `).join('');
       } catch (e) {
         box.innerHTML = '<div class="empty-state">加载失败：' + window.escapeHtml(e.message) + '</div>';
