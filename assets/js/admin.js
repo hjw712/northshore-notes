@@ -556,6 +556,12 @@
         el.value = settingsBaseline[key] !== undefined ? settingsBaseline[key] : '';
       });
       renderSettingControls();
+      // 站点主题模式变更时，同时清除本机的主题选择，
+      // 否则本机显式选择优先级更高，会遮蔽掉刚改好的站点默认主题。
+      if (changed.indexOf('theme_mode') >= 0 && window.Theme) {
+        window.Theme.clearUserMode();
+        renderThemeLocalState();
+      }
       if (window.BlogSettings) window.BlogSettings.apply(settings);
     } catch (err) {
       msg('settings-message', '保存失败：' + window.escapeHtml(err.message), true);
